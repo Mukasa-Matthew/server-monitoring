@@ -1,0 +1,15 @@
+# Only on the PC: tell me when the always-on stack on cloudserv stops working.
+groups:
+  - name: redundancy
+    rules:
+      - alert: CloudservAlertingDown
+        expr: up{job="cloudserv-alertmanager"} == 0
+        for: 5m
+        labels: {severity: critical, server: cloudserv}
+        annotations: {summary: "The 24/7 alerting on cloudserv is unreachable. Alerts now only work while this PC is on."}
+
+      - alert: CloudservMonitoringDown
+        expr: up{job="cloudserv-prometheus"} == 0 or max(cloudserv_collector_up) == 0
+        for: 5m
+        labels: {severity: critical, server: cloudserv}
+        annotations: {summary: "cloudserv has stopped checking contabo. Alerts now only work while this PC is on."}

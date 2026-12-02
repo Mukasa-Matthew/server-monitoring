@@ -1,0 +1,1704 @@
+{
+ "uid": "srv-payments",
+ "title": "Payments",
+ "tags": [
+  "server-monitor"
+ ],
+ "schemaVersion": 41,
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "refresh": "15s",
+ "timezone": "Africa/Kampala",
+ "graphTooltip": 1,
+ "editable": true,
+ "fiscalYearStartMonth": 0,
+ "links": [
+  {
+   "type": "dashboards",
+   "tags": [
+    "server-monitor"
+   ],
+   "asDropdown": false,
+   "title": "Dashboards",
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "server",
+    "label": "Server",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prom"
+    },
+    "query": {
+     "query": "label_values(radius_online_users, server)",
+     "refId": "server"
+    },
+    "refresh": 1,
+    "current": {
+     "text": "contabo",
+     "value": "contabo"
+    },
+    "sort": 1,
+    "includeAll": false,
+    "multi": false
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "In the selected time",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Attempts",
+   "description": "Payments customers started in the time range, not counting abandoned checkouts (the provider never received them, so nobody was charged).",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT count(*) FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Successful",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT count(*) FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned AND status = 'SUCCESSFUL'",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 3,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Failed",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT count(*) FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned AND status = 'FAILED'",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 6,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Pending",
+   "description": "Waiting for the provider. If a payment stays pending for more than 15 minutes it shows under Stuck payments on the Business dashboard.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT count(*) FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned AND status = 'PENDING'",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#0ca30c"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 9,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Success rate",
+   "description": "Successful payments as a share of all attempts in the time range.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE status = 'SUCCESSFUL') / nullif(count(*), 0) FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 60,
+        "color": "#fab219"
+       },
+       {
+        "value": 85,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Revenue (UGX)",
+   "description": "Money from successful payments completed in the time range.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(amount), 0) FROM (SELECT *, coalesce(completed_at, created_at) AS paid_at FROM monitor.payments) p WHERE status = 'SUCCESSFUL' AND $__timeFilter(paid_at)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 15,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Avg payment (UGX)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT avg(amount) FROM (SELECT *, coalesce(completed_at, created_at) AS paid_at FROM monitor.payments) p WHERE status = 'SUCCESSFUL' AND $__timeFilter(paid_at)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 18,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Time to pay",
+   "description": "Median time from starting a payment to it succeeding (customer approving on their phone plus the provider confirming). Rising times usually mean the provider is slow.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM completed_at - created_at)) FROM (SELECT *, coalesce(completed_at, created_at) AS paid_at FROM monitor.payments) p WHERE status = 'SUCCESSFUL' AND $__timeFilter(paid_at) AND completed_at >= created_at",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       },
+       {
+        "value": 180,
+        "color": "#fab219"
+       },
+       {
+        "value": 600,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 28
+    }
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 21,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   }
+  },
+  {
+   "type": "row",
+   "title": "Over time",
+   "id": 10,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Payments by status",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(created_at, $__interval, 0), status AS metric, count(*) AS value\n  FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned GROUP BY 1, 2 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "SUCCESSFUL"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0ca30c"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "FAILED"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "PENDING"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#fab219"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "maxDataPoints": 60,
+   "id": 11,
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Revenue (UGX)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(paid_at, $__interval, 0), coalesce(sum(amount), 0) AS \"Revenue\"\n  FROM (SELECT *, coalesce(completed_at, created_at) AS paid_at FROM monitor.payments) p WHERE status = 'SUCCESSFUL' AND $__timeFilter(paid_at) GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "sum",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "maxDataPoints": 60,
+   "id": 12,
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 12,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Success rate",
+   "description": "Dashed lines at 60% (red) and 85% (yellow): below them, too many payments are failing.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(created_at, $__interval), 100.0 * count(*) FILTER (WHERE status = 'SUCCESSFUL') / count(*) AS \"Success rate\"\n  FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "dashed"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 60,
+        "color": "#fab219"
+       },
+       {
+        "value": 85,
+        "color": "transparent"
+       }
+      ]
+     },
+     "max": 100
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "maxDataPoints": 60,
+   "id": 13,
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Time to pay (median)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(completed_at, $__interval),\n       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM completed_at - created_at)) AS \"Median\"\n  FROM (SELECT *, coalesce(completed_at, created_at) AS paid_at FROM monitor.payments) p WHERE status = 'SUCCESSFUL' AND $__timeFilter(paid_at) AND completed_at >= created_at GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "maxDataPoints": 60,
+   "id": 14,
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "row",
+   "title": "Where payments come from",
+   "id": 15,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "table",
+   "title": "By network",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT network AS \"Network\", count(*) AS \"Attempts\",\n       count(*) FILTER (WHERE status = 'SUCCESSFUL') AS \"Successful\",\n       count(*) FILTER (WHERE status = 'FAILED') AS \"Failed\",\n       round(100.0 * count(*) FILTER (WHERE status = 'SUCCESSFUL') / nullif(count(*), 0)) AS \"Success rate\",\n       coalesce(sum(amount) FILTER (WHERE status = 'SUCCESSFUL'), 0) AS \"Revenue (UGX)\"\n  FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned GROUP BY 1 ORDER BY \"Revenue (UGX)\" DESC, \"Attempts\" DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Success rate"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#d03b3b"
+          },
+          {
+           "value": 60,
+           "color": "#fab219"
+          },
+          {
+           "value": 85,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Failed"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "text"
+          },
+          {
+           "value": 1,
+           "color": "#fab219"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Revenue (UGX)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 16,
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 7
+   }
+  },
+  {
+   "type": "table",
+   "title": "By package",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT package AS \"Package\", count(*) AS \"Attempts\",\n       count(*) FILTER (WHERE status = 'SUCCESSFUL') AS \"Successful\",\n       count(*) FILTER (WHERE status = 'FAILED') AS \"Failed\",\n       round(100.0 * count(*) FILTER (WHERE status = 'SUCCESSFUL') / nullif(count(*), 0)) AS \"Success rate\",\n       coalesce(sum(amount) FILTER (WHERE status = 'SUCCESSFUL'), 0) AS \"Revenue (UGX)\"\n  FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned GROUP BY 1 ORDER BY \"Revenue (UGX)\" DESC, \"Attempts\" DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Success rate"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#d03b3b"
+          },
+          {
+           "value": 60,
+           "color": "#fab219"
+          },
+          {
+           "value": 85,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Failed"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "text"
+          },
+          {
+           "value": 1,
+           "color": "#fab219"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Revenue (UGX)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 17,
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 12,
+    "h": 7
+   }
+  },
+  {
+   "type": "table",
+   "title": "By router",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT router AS \"Router\", count(*) AS \"Attempts\",\n       count(*) FILTER (WHERE status = 'SUCCESSFUL') AS \"Successful\",\n       count(*) FILTER (WHERE status = 'FAILED') AS \"Failed\",\n       round(100.0 * count(*) FILTER (WHERE status = 'SUCCESSFUL') / nullif(count(*), 0)) AS \"Success rate\",\n       coalesce(sum(amount) FILTER (WHERE status = 'SUCCESSFUL'), 0) AS \"Revenue (UGX)\"\n  FROM monitor.payments WHERE $__timeFilter(created_at) AND NOT abandoned GROUP BY 1 ORDER BY \"Revenue (UGX)\" DESC, \"Attempts\" DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Success rate"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#d03b3b"
+          },
+          {
+           "value": 60,
+           "color": "#fab219"
+          },
+          {
+           "value": 85,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Failed"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "text"
+          },
+          {
+           "value": 1,
+           "color": "#fab219"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Revenue (UGX)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 18,
+   "gridPos": {
+    "x": 0,
+    "y": 31,
+    "w": 24,
+    "h": 7
+   }
+  },
+  {
+   "type": "row",
+   "title": "Payment provider",
+   "id": 19,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 38,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Provider problems",
+   "description": "Problems the billing app logged while talking to the payment provider. 'API key rejected' or 'Paid, no voucher' send a Telegram alert. Logs are kept for 14 days.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", unit=~\"wifi-backend-.*|wifi-worker\"} |~ \"Invalid API credentials\" [$__interval]))",
+     "refId": "A",
+     "legendFormat": "API key rejected"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", unit=~\"wifi-backend-.*|wifi-worker\"} |= \"Failed to generate voucher for successful transaction\" [$__interval]))",
+     "refId": "B",
+     "legendFormat": "Paid, no voucher"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", unit=~\"wifi-backend-.*|wifi-worker\"} |= \"collection dispatch uncertain\" [$__interval]))",
+     "refId": "C",
+     "legendFormat": "Request may not have reached provider"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", unit=~\"wifi-backend-.*|wifi-worker\"} |~ \"Provider recheck for \\\\S+ failed\" !~ \"Invalid API credentials\" [$__interval]))",
+     "refId": "D",
+     "legendFormat": "Status check failed"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", unit=~\"wifi-backend-.*|wifi-worker\"} |~ \"callback (for unknown reference|without reference)\" [$__interval]))",
+     "refId": "E",
+     "legendFormat": "Callback not matched"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "noValue": "\u2713 No payment provider problems"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "API key rejected"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Paid, no voucher"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 20,
+   "gridPos": {
+    "x": 0,
+    "y": 39,
+    "w": 12,
+    "h": 9
+   }
+  },
+  {
+   "type": "logs",
+   "title": "Provider problem log",
+   "description": "",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{server=\"$server\", unit=~\"wifi-backend-.*|wifi-worker\"} |~ \"Invalid API credentials|Failed to generate voucher|dispatch uncertain|Provider recheck for|callback for unknown reference|callback without reference\"",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "dedupStrategy": "none",
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "enableInfiniteScrolling": true
+   },
+   "id": 21,
+   "gridPos": {
+    "x": 12,
+    "y": 39,
+    "w": 12,
+    "h": 9
+   }
+  }
+ ]
+}

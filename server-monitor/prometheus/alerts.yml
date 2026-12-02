@@ -1,0 +1,250 @@
+groups:
+  - name: server
+    rules:
+      - alert: ServerUnreachable
+        expr: server_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Can't reach {{ $labels.server }} over SSH"}
+
+      - alert: HighCPU
+        expr: (1 - sum by (server) (rate(node_cpu_seconds_total{mode="idle"}[5m])) / sum by (server) (rate(node_cpu_seconds_total[5m]))) * 100 > 90
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "CPU above 90% for 10 minutes ({{ $value | printf \"%.0f\" }}%)"}
+
+      - alert: LowMemory
+        expr: node_memory_bytes{kind="MemAvailable"} / on(server) node_memory_bytes{kind="MemTotal"} * 100 < 10
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Less than 10% memory available"}
+
+      - alert: DiskFilling
+        expr: node_filesystem_used_bytes / node_filesystem_size_bytes * 100 > 85
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.mount }} is {{ $value | printf \"%.0f\" }}% full"}
+
+      - alert: ServiceDown
+        # cloudserv's FreeRADIUS was retired (its routers moved to contabo)
+        expr: >-
+          systemd_unit_active{unit=~"freeradius|nginx|postgresql@16-main|docker|ssh|fail2ban|tailscaled|wifi-worker|airpairy-winbox-relay|caa-recruitment|postgresql@18-main"} == 0
+          unless systemd_unit_active{server="cloudserv", unit="freeradius"}
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Service {{ $labels.unit }} is not running ({{ $labels.state }})"}
+
+      - alert: ServiceFailed
+        expr: systemd_units_failed > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value }} systemd service(s) in failed state"}
+
+      - alert: ContainerUnhealthy
+        expr: container_healthy == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Container {{ $labels.name }} is unhealthy or stopped"}
+
+      - alert: ContainerRestarting
+        expr: increase(container_restarts_total[15m]) > 2
+        labels: {severity: warning}
+        annotations: {summary: "Container {{ $labels.name }} restarted {{ $value | printf \"%.0f\" }} times in 15m"}
+
+      - alert: OOMKill
+        expr: increase(kernel_oom_kills_total[10m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: "The kernel killed a process for running out of memory"}
+
+      - alert: CertExpiringSoon
+        expr: tls_cert_expiry_days < 14
+        labels: {severity: warning}
+        annotations: {summary: "TLS cert for {{ $labels.domain }} expires in {{ $value | printf \"%.0f\" }} days"}
+
+  - name: radius
+    rules:
+      - alert: RadiusDatabaseQueryFailing
+        expr: radius_db_up == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations: {summary: "RADIUS accounting database queries are failing"}
+
+      - alert: RouterOffline
+        expr: router_online == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Router {{ $labels.router }} is {{ $labels.status }}"}
+
+      - alert: RouterNotCheckingIn
+        expr: router_last_seen_seconds > 600 and router_online == 1
+        labels: {severity: warning}
+        annotations: {summary: "Router {{ $labels.router }} says online but hasn't checked in for {{ $value | humanizeDuration }}"}
+
+      - alert: RadiusRejectSpike
+        expr: radius_auth_results{reply="Access-Reject",window="5m"} > 20
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value }} RADIUS rejects in 5 minutes (possible brute force or misconfigured router)"}
+
+      - alert: RadiusErrors
+        expr: increase(radius_log_lines_total{level="error"}[10m]) > 20
+        labels: {severity: warning}
+        annotations: {summary: "FreeRADIUS logged {{ $value | printf \"%.0f\" }} errors in 10 minutes"}
+
+  - name: security
+    rules:
+      - alert: SSHBruteForce
+        expr: sum by (server) (increase(security_ssh_failed_logins_total[5m])) > 10
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value | printf \"%.0f\" }} failed SSH logins in 5 minutes"}
+
+      - alert: RootSessionOpened
+        expr: increase(security_root_sessions_total{actor="human"}[5m]) > 0
+        labels: {severity: info}
+        annotations: {summary: "A person opened a root session via {{ $labels.service }}"}
+
+      - alert: ScannerActivity
+        expr: sum by (server) (increase(security_suspicious_requests_total[5m])) > 50
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value | printf \"%.0f\" }} attack/scanner-looking HTTP requests in 5 minutes"}
+
+      - alert: Nginx5xxSpike
+        expr: sum by (server) (rate(nginx_requests_total{status="5xx"}[5m])) / sum by (server) (rate(nginx_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "More than 5% of HTTP requests are failing with 5xx"}
+
+      - alert: NewPublicPort
+        expr: count by (server) (node_listening_port{exposure="public"}) > count by (server) (node_listening_port{exposure="public"} offset 1h)
+        labels: {severity: warning}
+        annotations: {summary: "A new publicly reachable port started listening in the last hour"}
+
+      - alert: LogStreamDown
+        expr: log_stream_up == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Not receiving logs from the server"}
+
+  - name: business
+    rules:
+      - alert: NoPaymentsDuringDay
+        # 07:00-22:00 Kampala time (UTC+3)
+        expr: billing_last_payment_seconds > 10800 and on() (hour() >= 4 and hour() < 19)
+        labels: {severity: warning}
+        annotations: {summary: "No successful payment for {{ $value | humanizeDuration }}. Check the payment gateway."}
+
+      - alert: PaymentFailureSpike
+        expr: sum(billing_transactions{status="FAILED", window="1h"}) / sum(billing_transactions{window="1h"}) > 0.5 and sum(billing_transactions{window="1h"}) >= 5
+        labels: {severity: warning}
+        annotations: {summary: "More than half of payment attempts failed in the last hour"}
+
+      - alert: StuckPayments
+        expr: billing_stuck_pending > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value }} payment(s) stuck in PENDING that the provider may have collected. Customers may have paid without getting access."}
+
+      - alert: WebhookNotProcessed
+        expr: sum(billing_webhook_events{status!="PROCESSED", window="1h"}) > 0
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value }} payment webhook(s) in the last hour were not processed"}
+
+      - alert: PaymentKeyRejected
+        # the payment provider refuses the API key: no payment can be checked or collected until it is fixed
+        expr: sum by (server) (increase(billing_provider_errors_total{kind="credentials_rejected"}[10m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "The payment provider is rejecting the API key ({{ $value | printf \"%.0f\" }} errors in 10 min). Payments are failing: check the key in the billing app's .env and restart the backends."}
+
+      - alert: VoucherNotIssued
+        expr: sum by (server) (increase(billing_provider_errors_total{kind="voucher_failed"}[15m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "A customer paid but no voucher was created. Find the payment on the Payments dashboard and give them access."}
+
+      - alert: PaymentDispatchUncertain
+        expr: sum by (server) (increase(billing_provider_errors_total{kind="dispatch_uncertain"}[15m])) >= 3
+        labels: {severity: warning}
+        annotations: {summary: "{{ $value | printf \"%.0f\" }} payment requests in 15 min may not have reached the provider. Check the provider's status."}
+
+      - alert: NocCriticalIncident
+        expr: noc_open_incidents{severity="CRITICAL"} > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $value }} critical NOC incident(s) open in the billing system"}
+
+  - name: websites
+    rules:
+      - alert: WebsiteDown
+        expr: probe_success == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.site }} is down from the internet (HTTP {{ with query (printf \"probe_http_status{site='%s'}\" $labels.site) }}{{ . | first | value }}{{ end }})"}
+
+      - alert: LiveAppDown
+        expr: app_up{routed="live"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.app }} (serves {{ $labels.sites }}) is not answering on port {{ $labels.port }}"}
+
+      - alert: StandbyAppDown
+        expr: app_up{routed="internal"} == 0
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.app }} on port {{ $labels.port }} is not answering (standby/internal app)"}
+
+      - alert: AppSlow
+        expr: app_response_seconds > 3
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.app }} takes {{ $value | printf \"%.1f\" }}s to answer"}
+
+      - alert: WinboxRelayUnreachable
+        expr: relay_port_reachable == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations: {summary: "WinBox relay port {{ $labels.port }} can't be reached from the internet. Remote router access is broken."}
+
+      - alert: WebsiteSlow
+        expr: probe_duration_seconds > 5
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.site }} takes {{ $value | printf \"%.1f\" }}s to respond"}
+
+  - name: databases
+    rules:
+      - alert: PostgresConnectionsHigh
+        expr: pg_connections / on(cluster) pg_max_connections > 0.8
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Postgres {{ $labels.cluster }} is using {{ $value | humanizePercentage }} of its connections"}
+
+      - alert: PostgresLongQuery
+        expr: pg_longest_query_seconds > 300
+        labels: {severity: warning}
+        annotations: {summary: "A query on Postgres {{ $labels.cluster }} has been running for {{ $value | humanizeDuration }}"}
+
+      - alert: PostgresDeadlocks
+        expr: increase(pg_deadlocks_total[10m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Deadlocks on {{ $labels.cluster }}/{{ $labels.database }}"}
+
+      - alert: BackupMissed
+        expr: time() - backup_last_timestamp_seconds{copy="server"} > 26 * 3600
+        for: 30m
+        labels: {severity: critical}
+        annotations: {summary: "No {{ $labels.backup }} backup on the server for {{ $value | humanizeDuration }} (it should run nightly at 02:00)"}
+
+      - alert: BackupNotCopiedToPC
+        expr: time() - backup_last_timestamp_seconds{copy="pc"} > 50 * 3600
+        for: 1h
+        labels: {severity: warning}
+        annotations: {summary: "The newest {{ $labels.backup }} backup on the PC is {{ $value | humanizeDuration }} old (the PC pulls a copy daily at 07:00)"}
+
+      - alert: BackupShrank
+        expr: backup_last_size_bytes{copy="server"} < 0.5 * max_over_time(backup_last_size_bytes{copy="server"}[3d])
+        labels: {severity: warning}
+        annotations: {summary: "The newest {{ $labels.backup }} backup is less than half the size of recent ones: check that data wasn't deleted"}
+
+      - alert: BackupNeverSeen
+        expr: absent(backup_last_timestamp_seconds{backup="radius_db", copy="server"}) and on() up{job="collector", instance="collector:9877"} == 1
+        for: 6h
+        labels: {severity: critical, backup: radius_db}
+        annotations: {summary: "No radius_db backup files found on the server"}

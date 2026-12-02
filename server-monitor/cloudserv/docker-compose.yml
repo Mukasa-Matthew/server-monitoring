@@ -1,0 +1,70 @@
+# Light 24/7 alerting stack for cloudserv: collector + small Prometheus + Alertmanager -> Telegram.
+# Dashboards and long history stay on the PC. Run from this folder: docker compose up -d --build
+name: monitor-alerting
+
+services:
+  collector:
+    build:
+      context: ../collector
+      args:
+        UID: ${HOST_UID:-1000}
+    restart: unless-stopped
+    mem_limit: 160m
+    environment:
+      TZ: Africa/Kampala
+      SSH_HOST: ${SSH_HOST}
+      SSH_USER: ${SSH_USER}
+      SERVER_NAME: ${SERVER_NAME}
+      SCRAPE_INTERVAL: "15"
+      LOKI_URL: ""
+      RADIUS_ENV_FILE: ${RADIUS_ENV_FILE}
+      WATCH_UNITS: ${WATCH_UNITS}
+      JOURNAL_UNITS: ${JOURNAL_UNITS}
+      PROBE_EXCLUDE: ${PROBE_EXCLUDE:-}
+      RELAY_HOST: ${RELAY_HOST:-}
+    volumes:
+      - ${SSH_KEY}:/ssh/id:ro
+      - ${SSH_KNOWN_HOSTS}:/ssh/known_hosts:ro
+    ports:
+      - 127.0.0.1:9877:9877
+
+  prometheus:
+    build:
+      context: ../prometheus
+      dockerfile: ../cloudserv/Dockerfile.prometheus
+      additional_contexts:
+        cfg: .
+    restart: unless-stopped
+    mem_limit: 320m
+    # Host network: listens on the Tailscale IP only, so the PC can watch it. If Tailscale isn't up yet
+    # after a reboot, it exits and Docker restarts it until it is.
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+      - --storage.tsdb.retention.size=600MB
+      - --web.listen-address=${TAILSCALE_IP}:9091
+    volumes:
+      - prometheus-data:/prometheus
+
+  alertmanager:
+    build: ../alertmanager
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      TZ: Africa/Kampala
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    # Paired with the PC's Alertmanager (gossip over Tailscale): whichever is up sends, each alert goes out once.
+    network_mode: host
+    command:
+      - --web.listen-address=${TAILSCALE_IP}:9093
+      - --cluster.listen-address=${TAILSCALE_IP}:9094
+      - --cluster.peer=${PEER_TAILSCALE_IP}:9094
+    volumes:
+      - alertmanager-data:/alertmanager
+
+volumes:
+  prometheus-data:
+  alertmanager-data:

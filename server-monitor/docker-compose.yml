@@ -1,0 +1,138 @@
+# Everything runs on this PC. The collector reaches the server over SSH (Tailscale);
+# nothing is installed on the server. Grafana: http://localhost:3030
+# Telegram alerts: this PC and cloudserv each run Alertmanager as a pair, so either can send (see cloudserv/).
+# Configs are baked into the images: after editing any of them run `docker compose up -d --build`.
+name: server-monitor
+
+services:
+  collector:
+    build:
+      context: ./collector
+      args:
+        UID: ${HOST_UID:-1000}
+    restart: unless-stopped
+    environment:
+      TZ: Africa/Kampala
+      SSH_HOST: ${SSH_HOST}
+      SSH_USER: ${SSH_USER}
+      SERVER_NAME: ${SERVER_NAME}
+      SCRAPE_INTERVAL: "15"
+      LOKI_URL: http://loki:3100
+      RADIUS_ENV_FILE: ${RADIUS_ENV_FILE}
+      WATCH_UNITS: ${WATCH_UNITS}
+      JOURNAL_UNITS: ${JOURNAL_UNITS}
+      PROBE_EXCLUDE: ${PROBE_EXCLUDE:-}
+      RELAY_HOST: ${RELAY_HOST:-}
+      OFFSITE_BACKUPS: /backups
+    volumes:
+      - ${SSH_KEY}:/ssh/id:ro
+      - ${SSH_KNOWN_HOSTS}:/ssh/known_hosts:ro
+      # Copies pulled to this PC by backups/pull-backups.sh (only their age and size are checked)
+      - /mnt/storage/matthew/backups/contabo:/backups:ro
+    depends_on: [loki]
+
+  collector-cloudserv:
+    # Same collector, pointed at cloudserv (no RADIUS/billing database there, no WinBox relay).
+    build:
+      context: ./collector
+      args:
+        UID: ${HOST_UID:-1000}
+    restart: unless-stopped
+    environment:
+      TZ: Africa/Kampala
+      SSH_HOST: 100.88.129.17
+      SSH_USER: matthew
+      SERVER_NAME: cloudserv
+      SCRAPE_INTERVAL: "15"
+      LOKI_URL: http://loki:3100
+      RADIUS_ENV_FILE: ""
+      PG_LOCAL_PORTS: ${CLOUDSERV_PG_PORTS:-}
+      WATCH_UNITS: ${CLOUDSERV_WATCH_UNITS}
+      JOURNAL_UNITS: ${CLOUDSERV_JOURNAL_UNITS}
+      PROBE_EXCLUDE: ${CLOUDSERV_PROBE_EXCLUDE:-}
+      RELAY_HOST: ""
+    volumes:
+      - ${SSH_KEY}:/ssh/id:ro
+      - ${SSH_KNOWN_HOSTS}:/ssh/known_hosts:ro
+    depends_on: [loki]
+
+  wifidb-tunnel:
+    # SSH tunnel from Grafana to contabo's Postgres socket, where it logs in as the read-only "matthew"
+    # user (peer auth, no password). Only reachable from containers here. See contabo/monitor-db-setup.sh.
+    build:
+      context: ./collector
+      args:
+        UID: ${HOST_UID:-1000}
+    restart: unless-stopped
+    command: >-
+      ssh -N -i /ssh/id -o BatchMode=yes -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes
+      -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10
+      -L 0.0.0.0:5432:/var/run/postgresql/.s.PGSQL.5432 ${SSH_USER}@${SSH_HOST}
+    volumes:
+      - ${SSH_KEY}:/ssh/id:ro
+      - ${SSH_KNOWN_HOSTS}:/ssh/known_hosts:ro
+
+  prometheus:
+    build: ./prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=4GB
+      - --web.enable-lifecycle
+    volumes:
+      - prometheus-data:/prometheus
+    ports:
+      - 127.0.0.1:9091:9090
+
+  loki:
+    build: ./loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - loki-data:/loki
+    ports:
+      - 127.0.0.1:3101:3100
+
+  alertmanager:
+    # Paired with the Alertmanager on cloudserv (gossip over Tailscale): whichever is up sends,
+    # and when both are up each alert goes out once. Host network so it can listen on the Tailscale IP.
+    build: ./alertmanager
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: Africa/Kampala
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    command:
+      - --web.listen-address=${TAILSCALE_IP}:9093
+      - --cluster.listen-address=${TAILSCALE_IP}:9094
+      - --cluster.peer=${PEER_TAILSCALE_IP}:9094
+    volumes:
+      - alertmanager-data:/alertmanager
+
+  grafana:
+    build: ./grafana
+    restart: unless-stopped
+    environment:
+      TZ: Africa/Kampala
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    ports:
+      - 127.0.0.1:3030:3000
+    depends_on: [prometheus, loki]
+
+volumes:
+  prometheus-data:
+  loki-data:
+  alertmanager-data:
+  grafana-data:

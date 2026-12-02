@@ -1,0 +1,26 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prom
+    type: prometheus
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: 15s
+  - name: Loki
+    uid: loki
+    type: loki
+    url: http://loki:3100
+    jsonData:
+      maxLines: 2000
+  - name: WiFi DB
+    # contabo radius_db through the wifidb-tunnel service; can read only the monitor.wifi_traffic view
+    uid: wifidb
+    type: grafana-postgresql-datasource
+    url: wifidb-tunnel:5432
+    user: matthew
+    jsonData:
+      database: radius_db
+      sslmode: disable
+      postgresVersion: 1600
+      maxOpenConns: 2

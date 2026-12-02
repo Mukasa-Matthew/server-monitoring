@@ -1,0 +1,8 @@
+{{ define "telegram.message" -}}
+{{ range .Alerts -}}
+{{ if eq .Status "firing" }}{{ if eq .Labels.severity "critical" }}🔴{{ else if eq .Labels.severity "warning" }}🟠{{ else }}🔵{{ end }} <b>{{ .Labels.alertname }}</b>{{ else }}✅ <b>Resolved: {{ .Labels.alertname }}</b>{{ end }}
+{{ .Annotations.summary }}
+<i>{{ .Labels.server }}{{ if .Labels.severity }} · {{ .Labels.severity }}{{ end }} · {{ .StartsAt.Local.Format "Mon Jan 2, 15:04 MST" }}</i>
+{{ end -}}
+<a href="http://localhost:3030">Open Grafana</a>
+{{- end }}

@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+alerting:
+  alertmanagers:
+    # Both Alertmanagers (cloudserv and the PC); they deduplicate between themselves.
+    - static_configs:
+        - targets: ['100.88.129.17:9093', '100.78.202.86:9093']
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: collector
+    static_configs:
+      - targets: ['127.0.0.1:9877']
+        labels: {instance: 'collector:9877'}

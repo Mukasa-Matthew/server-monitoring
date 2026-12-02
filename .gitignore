@@ -1,0 +1,22 @@
+
+# added by github-backup.sh
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+node_modules/
+.next/
+dist/
+build/
+out/
+target/
+venv/
+.venv/
+__pycache__/
+vendor/
+.gradle/
+*.log
+.DS_Store
+.idea/

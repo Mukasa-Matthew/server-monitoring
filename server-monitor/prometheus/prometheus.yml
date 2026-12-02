@@ -1,0 +1,38 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+alerting:
+  alertmanagers:
+    # Both Alertmanagers (this PC and cloudserv); they deduplicate between themselves.
+    - static_configs:
+        - targets: ['100.78.202.86:9093', '100.88.129.17:9093']
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+  - /etc/prometheus/pc-alerts.yml
+
+scrape_configs:
+  - job_name: collector
+    static_configs:
+      - targets: [collector:9877, collector-cloudserv:9877]
+
+  # Watch the 24/7 stack on cloudserv, so the PC can say when it goes quiet.
+  - job_name: cloudserv-alertmanager
+    static_configs:
+      - targets: ['100.88.129.17:9093']
+  - job_name: cloudserv-prometheus
+    static_configs:
+      - targets: ['100.88.129.17:9091']
+  - job_name: cloudserv-collector
+    honor_labels: false
+    metrics_path: /federate
+    params:
+      'match[]': ['up{job="collector"}']
+    static_configs:
+      - targets: ['100.88.129.17:9091']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: up
+        target_label: __name__
+        replacement: cloudserv_collector_up
