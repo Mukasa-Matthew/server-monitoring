@@ -81,8 +81,17 @@ def remote_env():
 
 def run_remote(script_name, timeout):
     script = remote_env() + (REMOTE / script_name).read_text()
-    out = subprocess.run(SSH + ["bash -s"], input=script, capture_output=True, text=True, timeout=timeout)
-    return out.stdout
+    try:
+        out = subprocess.run(SSH + ["bash -s"], input=script, capture_output=True, text=True, timeout=timeout)
+        return out.stdout
+    except subprocess.TimeoutExpired:
+        # Clear any wedged SSH ControlMaster socket so the next scrape reconnects cleanly.
+        for sock in Path("/tmp").glob("ssh-*"):
+            try:
+                sock.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
 
 
 def sections(text):
@@ -352,7 +361,72 @@ def parse_metrics(sec):
     out += parse_postgres(sec["radius"] + sec["pgcontainers"] + sec["pglocal"])
     out += parse_apps(sec["apps"])
     out += parse_backups(sec["backups"])
+    out += parse_redis(sec["redis"])
+    out += parse_top_procs(sec["top_procs"])
     return out
+
+
+def parse_redis(lines):
+    up = fam("gauge", "redis_up", "1 if Redis responded to INFO", ["redis"])
+    mem = fam("gauge", "redis_memory_bytes", "Redis used memory in bytes", ["redis"])
+    cli = fam("gauge", "redis_clients", "Redis connected clients", ["redis"])
+    ops = fam("gauge", "redis_ops_per_sec", "Redis instantaneous operations per second", ["redis"])
+    hits = fam("counter", "redis_keyspace_hits", "Redis keyspace cache hits", ["redis"])
+    miss = fam("counter", "redis_keyspace_misses", "Redis keyspace cache misses", ["redis"])
+    rdb = fam("gauge", "redis_rdb_ok", "1 if the last Redis background save succeeded", ["redis"])
+    for line in lines:
+        p = line.split("|")
+        if len(p) < 8:
+            continue
+        inst = p[0]
+        add(up, [inst], num(p[1]))
+        add(mem, [inst], num(p[2]))
+        add(cli, [inst], num(p[3]))
+        add(ops, [inst], num(p[4]))
+        add(hits, [inst], num(p[5]))
+        add(miss, [inst], num(p[6]))
+        add(rdb, [inst], num(p[7]))
+    return [up, mem, cli, ops, hits, miss, rdb]
+
+
+def _proc_label(user, comm, args):
+    if "-Dserver.port=8089" in args:
+        return "wifi-worker (AirPairy JVM)"
+    if "-Dserver.port=8081" in args:
+        return "wifi-backend-green (AirPairy JVM)"
+    if "-Dserver.port=8080" in args:
+        return "wifi-backend-blue (AirPairy JVM)"
+    if "/srv/portal/portal.jar" in args:
+        return "ecu-portal-demo (JVM)"
+    if comm == "java":
+        if user == "caddy" or "identity" in args:
+            return "school-identity-backend (Synergy JVM)"
+        if "app.jar" in args:
+            return "thewton-pay-backend (JVM)"
+        return f"java ({user})"
+    if comm.startswith("next-server"):
+        return "next-server (Next.js frontends)"
+    if comm == "postgres":
+        return "postgresql (all databases)"
+    return comm
+
+
+def parse_top_procs(lines):
+    mem = fam("gauge", "node_top_process_memory_bytes", "Resident memory of top host processes (grouped by service)", ["process"])
+    cpu = fam("gauge", "node_top_process_cpu_percent", "CPU percent of top host processes (grouped by service)", ["process"])
+    mem_by, cpu_by = defaultdict(float), defaultdict(float)
+    for line in lines:
+        p = line.strip().split(None, 4)
+        if len(p) < 5:
+            continue
+        rss_kb, pcpu, user, comm, args = p
+        label = _proc_label(user, comm, args)
+        mem_by[label] += num(rss_kb) * 1024.0
+        cpu_by[label] += num(pcpu)
+    for label, val in sorted(mem_by.items(), key=lambda kv: kv[1], reverse=True)[:12]:
+        add(mem, [label], val)
+        add(cpu, [label], cpu_by[label])
+    return [mem, cpu]
 
 
 # Running WiFi traffic total. Each pass sees the byte counts of sessions that can still change and adds
@@ -479,6 +553,8 @@ def discover_apps(sec):
     routes = nginx_routes("\n".join(sec["nginxconf"]))
     sites_by_port, remote = defaultdict(set), {}
     for site, backends in routes.items():
+        if site in PROBE_EXCLUDE:
+            continue
         for host, p in backends:
             sites_by_port[p].add(site)
             if host not in LOCAL_HOSTS:
@@ -818,6 +894,12 @@ CONTAINER_ERR = Counter("container_error_lines", "Container log lines that look 
 OOM = Counter("kernel_oom_kills", "Kernel OOM kills", ["server"])
 PAY_ERR = Counter("billing_provider_errors", "Payment problems logged by the WiFi billing app", ["server", "kind"])
 LOG_STREAM_UP = Gauge("log_stream_up", "1 while the log stream is connected", ["server"])
+LOG_SOURCES = frozenset({"auth", "nginx_access", "nginx_error", "radius", "fail2ban", "ufw", "journal", "kernel"})
+CONTAINER_LOG_SOURCE = re.compile(r"container:[A-Za-z0-9][A-Za-z0-9_.-]{0,254}")
+LOG_FRAMES_DROPPED = Counter("collector_log_frames_dropped", "Malformed lines in the SSH log stream", ["server"])
+LOKI_LINES_DROPPED = Counter("collector_loki_lines_dropped", "Log lines dropped when the Loki batch is full", ["server"])
+MAX_LOKI_BATCH_LINES = 4096
+MAX_LOKI_BATCH_CHARS = 4_000_000
 
 NGINX_RE = re.compile(r'^(\S+) \S+ \S+ \[[^\]]+\] "(\S+) ([^ "]*)[^"]*" (\d{3}) (\d+)')
 QUERY_RE = re.compile(r'\?[^ "]*')
@@ -950,22 +1032,32 @@ class LokiShipper:
     def __init__(self):
         self.lock = threading.Lock()
         self.buf = defaultdict(list)
+        self.line_count = 0
+        self.char_count = 0
         self.last_ts = 0
         threading.Thread(target=self.flush_loop, daemon=True).start()
 
     def add(self, labels, line):
         if not LOKI_URL:  # alert-only mode: logs are counted, not stored
             return
+        line = line[:16000]
         with self.lock:
+            if self.line_count >= MAX_LOKI_BATCH_LINES or self.char_count + len(line) > MAX_LOKI_BATCH_CHARS:
+                LOKI_LINES_DROPPED.labels(SERVER).inc()
+                return
             ts = max(time.time_ns(), self.last_ts + 1)  # keep strictly increasing per process
             self.last_ts = ts
-            self.buf[tuple(sorted(labels.items()))].append([str(ts), line[:16000]])
+            self.buf[tuple(sorted(labels.items()))].append([str(ts), line])
+            self.line_count += 1
+            self.char_count += len(line)
 
     def flush_loop(self):
         while True:
             time.sleep(2)
             with self.lock:
                 buf, self.buf = self.buf, defaultdict(list)
+                self.line_count = 0
+                self.char_count = 0
             if not buf:
                 continue
             body = {"streams": [{"stream": dict(k), "values": v} for k, v in buf.items()]}
@@ -990,7 +1082,12 @@ def logs_loop():
                                 text=True, errors="replace", bufsize=1)
         LOG_STREAM_UP.labels(SERVER).set(1)
         for raw in proc.stdout:
-            source, _, line = raw.rstrip("\n").partition("\t")
+            source, separator, line = raw.rstrip("\n").partition("\t")
+            # Concurrent log followers can produce a partial or interleaved line.
+            # Never use an unrecognized prefix as a Prometheus or Loki label.
+            if not separator or (source not in LOG_SOURCES and not CONTAINER_LOG_SOURCE.fullmatch(source)):
+                LOG_FRAMES_DROPPED.labels(SERVER).inc()
+                continue
             if not line:
                 continue
             try:

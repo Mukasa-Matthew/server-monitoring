@@ -153,9 +153,26 @@ SELECT 'pgdb', 'pg' || current_setting('server_version_num')::int / 10000, datna
 SQL
 done
 echo "@@backups"
-# Newest file in each backup folder: name|mtime|bytes (the folders are readable by the matthew group)
-for d in /var/backups/radius_db; do
+# Newest file in each backup folder: name|mtime|bytes (the folders are readable by matthew)
+for d in /var/backups/radius_db /home/matthew/backups/school_identity_db; do
   f=$(ls -t "$d" 2>/dev/null | grep -v '\.part$' | head -1)
   [ -n "$f" ] && echo "$(basename "$d")|$(stat -c '%Y|%s' "$d/$f")"
 done
+echo "@@redis"
+for c in $(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^redis/ {print $1}'); do
+  info=$(timeout 3 docker exec "$c" sh -c 'pw="${REDIS_PASSWORD:-}"; [ -z "$pw" ] && pw=$(tr "\0" "\n" < /proc/1/cmdline | awk "\$0==\"--requirepass\"{getline; print; exit}"); REDISCLI_AUTH="$pw" redis-cli INFO memory stats clients persistence 2>/dev/null' | tr -d '\r')
+  if [ -z "$info" ]; then
+    echo "$c|0|0|0|0|0|0|0"
+    continue
+  fi
+  used=$(printf '%s\n' "$info" | awk -F: '$1=="used_memory"{print $2; exit}')
+  cli=$(printf '%s\n' "$info" | awk -F: '$1=="connected_clients"{print $2; exit}')
+  ops=$(printf '%s\n' "$info" | awk -F: '$1=="instantaneous_ops_per_sec"{print $2; exit}')
+  hits=$(printf '%s\n' "$info" | awk -F: '$1=="keyspace_hits"{print $2; exit}')
+  miss=$(printf '%s\n' "$info" | awk -F: '$1=="keyspace_misses"{print $2; exit}')
+  bgs=$(printf '%s\n' "$info" | awk -F: '$1=="rdb_last_bgsave_status"{print ($2=="ok"?1:0); exit}')
+  echo "$c|1|${used:-0}|${cli:-0}|${ops:-0}|${hits:-0}|${miss:-0}|${bgs:-1}"
+done
+echo "@@top_procs"
+ps -eo rss,pcpu,user,comm,args --sort=-rss --no-headers | head -n 25
 echo "@@end"
