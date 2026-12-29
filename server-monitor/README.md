@@ -6,7 +6,7 @@ commands, and follows the server's logs over one long-lived SSH stream.
 
 ```
 PC ──────────────────────────────────────────────┐     server (unchanged)
- collector ──ssh──► /proc, docker, systemctl, psql │──► 100.124.12.70
+ collector ──ssh──► /proc, docker, systemctl, psql │──► <SERVER_TAILSCALE_IP>
      │      └─ssh─► tail -F auth/nginx/radius/...  │
      ├─► Prometheus (metrics, 30 d / 4 GB max)      │
      └─► Loki (logs, 14 d)                          │
@@ -20,7 +20,7 @@ Telegram alerts work as long as **either** machine is on:
 - **cloudserv** runs a light always-on stack (collector + Prometheus with 2 days of history + Alertmanager, about 160 MB RAM)
   in `~/monitor-alerting` (source: `cloudserv/` here).
 - **This PC** runs the full stack (Grafana, 30-day history, logs) plus its own Alertmanager.
-- The two Alertmanagers are **paired over Tailscale** (ports 9093/9094 on `100.78.202.86` and `100.88.129.17`): both
+- The two Alertmanagers are **paired over Tailscale** (ports 9093/9094 on `<PC_TAILSCALE_IP>` and `<PEER_TAILSCALE_IP>`): both
   Prometheus servers send to both, whichever is up delivers, and when both are up each alert is sent once.
 - The PC also watches cloudserv and alerts (**CloudservAlertingDown** / **CloudservMonitoringDown**) if it stops working.
   cloudserv does not alert when the PC is off, since that's normal.
