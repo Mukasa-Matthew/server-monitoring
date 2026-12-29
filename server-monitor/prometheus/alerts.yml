@@ -27,8 +27,9 @@ groups:
 
       - alert: ServiceDown
         # cloudserv's FreeRADIUS was retired (its routers moved to contabo)
+        # caa-recruitment was switched off on 2026-12-22 to save memory; add it back here if it is restarted
         expr: >-
-          systemd_unit_active{unit=~"freeradius|nginx|postgresql@16-main|docker|ssh|fail2ban|tailscaled|wifi-worker|airpairy-winbox-relay|caa-recruitment|postgresql@18-main"} == 0
+          systemd_unit_active{unit=~"freeradius|nginx|postgresql@16-main|docker|ssh|fail2ban|tailscaled|wifi-worker|airpairy-winbox-relay|postgresql@18-main"} == 0
           unless systemd_unit_active{server="cloudserv", unit="freeradius"}
         for: 2m
         labels: {severity: critical}
@@ -41,7 +42,7 @@ groups:
         annotations: {summary: "{{ $value }} systemd service(s) in failed state"}
 
       - alert: ContainerUnhealthy
-        expr: container_healthy == 0
+        expr: container_healthy == 0 unless on(server, name) container_info{state="paused"}
         for: 5m
         labels: {severity: warning}
         annotations: {summary: "Container {{ $labels.name }} is unhealthy or stopped"}
@@ -179,19 +180,23 @@ groups:
         annotations: {summary: "{{ $labels.site }} is down from the internet (HTTP {{ with query (printf \"probe_http_status{site='%s'}\" $labels.site) }}{{ . | first | value }}{{ end }})"}
 
       - alert: LiveAppDown
-        expr: app_up{routed="live"} == 0
+        expr: >-
+          app_up{routed="live"} == 0
+          unless on(server, app) label_replace(container_info{state="paused"}, "app", "$1", "name", "(.*)")
         for: 2m
         labels: {severity: critical}
         annotations: {summary: "{{ $labels.app }} (serves {{ $labels.sites }}) is not answering on port {{ $labels.port }}"}
 
       - alert: StandbyAppDown
-        expr: app_up{routed="internal"} == 0
+        expr: >-
+          app_up{routed="internal", app!="portainer-agent"} == 0
+          unless on(server, app) label_replace(container_info{state="paused"}, "app", "$1", "name", "(.*)")
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "{{ $labels.app }} on port {{ $labels.port }} is not answering (standby/internal app)"}
 
       - alert: AppSlow
-        expr: app_response_seconds > 3
+        expr: app_response_seconds > 3 and on(server, app) app_up == 1
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "{{ $labels.app }} takes {{ $value | printf \"%.1f\" }}s to answer"}
@@ -207,6 +212,17 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "{{ $labels.site }} takes {{ $value | printf \"%.1f\" }}s to respond"}
+
+      - alert: CoreApp5xxErrors
+        expr: sum by (server, site) (increase(nginx_site_requests_total{site=~"app\\.airpairy\\.com|schools\\.airpairy\\.com", status="5xx"}[5m])) >= 3
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.site }} returned {{ $value | printf \"%.0f\" }} HTTP 5xx server errors in 5 minutes. Check Sentry and API Traffic."}
+
+      - alert: AirPairyWarmStandbyStillRunning
+        expr: systemd_unit_active{unit="wifi-backend-green"} == 1 and on(server) systemd_unit_active{unit="wifi-backend-blue"} == 1
+        for: 1h
+        labels: {severity: warning}
+        annotations: {summary: "Both AirPairy blue and green backends have been running together for >1h (~750 MiB extra RAM). Stop the inactive slot once the release is verified."}
 
   - name: databases
     rules:
@@ -248,3 +264,15 @@ groups:
         for: 6h
         labels: {severity: critical, backup: radius_db}
         annotations: {summary: "No radius_db backup files found on the server"}
+
+      - alert: SynergyBackupNeverSeen
+        expr: absent(backup_last_timestamp_seconds{backup="school_identity_db", copy="server"}) and on() up{job="collector", instance="collector:9877"} == 1
+        for: 6h
+        labels: {severity: critical, backup: school_identity_db}
+        annotations: {summary: "No school_identity_db backup files found on the server"}
+
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Redis instance {{ $labels.redis }} is down (affects sessions, rate limits, and platform replay protection)"}
