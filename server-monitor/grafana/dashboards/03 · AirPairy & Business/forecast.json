@@ -1,0 +1,1003 @@
+{
+ "uid": "srv-forecast",
+ "title": "Sales Forecast",
+ "tags": [
+  "cat-forecast"
+ ],
+ "schemaVersion": 41,
+ "time": {
+  "from": "now-60d",
+  "to": "now+90d"
+ },
+ "refresh": "1h",
+ "timezone": "Africa/Kampala",
+ "graphTooltip": 1,
+ "editable": true,
+ "fiscalYearStartMonth": 0,
+ "links": [
+  {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-infra"
+   ],
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
+   "includeVars": true,
+   "keepTime": false
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "server",
+    "label": "Server",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prom"
+    },
+    "query": {
+     "query": "label_values(radius_online_users, server)",
+     "refId": "server"
+    },
+    "refresh": 1,
+    "current": {
+     "text": "contabo",
+     "value": "contabo"
+    },
+    "sort": 1,
+    "includeAll": false,
+    "multi": false
+   },
+   {
+    "type": "query",
+    "name": "business",
+    "label": "Business",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "wifidb"
+    },
+    "query": "SELECT DISTINCT business FROM monitor.sales ORDER BY 1",
+    "definition": "SELECT DISTINCT business FROM monitor.sales ORDER BY 1",
+    "refresh": 1,
+    "includeAll": true,
+    "multi": true,
+    "sort": 1,
+    "current": {
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    }
+   },
+   {
+    "type": "custom",
+    "name": "lookback",
+    "label": "Learn from last",
+    "query": "14 days : 14,28 days : 28,42 days : 42,56 days : 56",
+    "current": {
+     "text": "28 days",
+     "value": "28"
+    },
+    "options": []
+   },
+   {
+    "type": "textbox",
+    "name": "growth",
+    "label": "Your guess: monthly growth %",
+    "query": "10",
+    "current": {
+     "text": "10",
+     "value": "10"
+    }
+   },
+   {
+    "type": "textbox",
+    "name": "price",
+    "label": "Price change %",
+    "query": "0",
+    "current": {
+     "text": "0",
+     "value": "0"
+    }
+   },
+   {
+    "type": "textbox",
+    "name": "routers",
+    "label": "Extra routers",
+    "query": "0",
+    "current": {
+     "text": "0",
+     "value": "0"
+    }
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "Next 30 and 90 days",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Next 30 days (trend)",
+   "description": "Sales expected over the next 30 days if the recent trend carries on, with the usual weekday pattern.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT sum(trend) FROM future WHERE i < 30",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Next 90 days (trend)",
+   "description": "Same, for the next 90 days. The further out, the less certain.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT sum(trend) FROM future WHERE i < 90",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Next 30 days (your scenario)",
+   "description": "Starts from today's daily sales level (the trend line today), then grows by your monthly growth %, adjusted for your price change and extra routers.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT sum(scenario) FROM future WHERE i < 30",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Next 90 days (your scenario)",
+   "description": "Same, for the next 90 days.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT sum(scenario) FROM future WHERE i < 90",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Projected this month",
+   "description": "Sales so far this month plus the trend forecast for the rest of the month.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT (SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE business IN ($business) AND paid_at >= date_trunc('month', now(), 'Africa/Kampala'))\n     + coalesce((SELECT sum(trend) FROM future WHERE i > 0 AND day < (date_trunc('month', (now() AT TIME ZONE 'Africa/Kampala')::date) + interval '1 month')::date), 0)\n     + (SELECT trend FROM future WHERE i = 0) * (1 - extract(epoch FROM now() - date_trunc('day', now(), 'Africa/Kampala')) / 86400)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Trend growth per month",
+   "description": "How fast the straight-line trend is rising, as a % of today's trend level per 30 days.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT 100.0 * f.b * 30 / nullif(f.a, 0) FROM fit f",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 0,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Daily sales: actual, trend forecast and your scenario",
+   "description": "Actual daily sales (bars), the trend forecast with its likely range (shaded: 8 days out of 10 should land inside it) and your scenario from the boxes at the top. The model learns from the last N days picked at the top, so a short history gives a rough forecast.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala') AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= date_trunc('day', $__timeFrom()::timestamptz, 'Africa/Kampala') AND paid_at < date_trunc('day', now(), 'Africa/Kampala')\n   GROUP BY 1)\nSELECT g AS time, coalesce(s.y, 0) AS \"Actual\"\n  FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz, 'Africa/Kampala'), date_trunc('day', now(), 'Africa/Kampala') - interval '1 day', interval '1 day') g\n  LEFT JOIN s ON s.day = g\n ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n     AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1),\nd AS (\n  SELECT g::date AS day, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),\nfit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),\nwk AS (SELECT extract(isodow FROM d.day) AS dow,\n              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f\n         FROM d, fit f GROUP BY 1),\nerr AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd\n          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),\nrouters AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales\n             WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int) AT TIME ZONE 'Africa/Kampala'),\nfuture AS (\n  SELECT ((now() AT TIME ZONE 'Africa/Kampala')::date + i) AS day, i,\n         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,\n         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + (CASE WHEN ${growth:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${growth:sqlstring}::numeric ELSE 0 END) / 100, i / 30.0)\n           * (1 + (CASE WHEN ${price:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${price:sqlstring}::numeric ELSE 0 END) / 100) * (1 + (CASE WHEN ${routers:sqlstring} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${routers:sqlstring}::numeric ELSE 0 END) / r.n) AS scenario,\n         e.sd\n    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r\n    LEFT JOIN wk w ON w.dow = extract(isodow FROM (now() AT TIME ZONE 'Africa/Kampala')::date + i))\nSELECT day::timestamp AT TIME ZONE 'Africa/Kampala' AS time, trend AS \"Trend forecast\",\n       greatest(0, trend - 1.28 * sd) AS \"Low\", trend + 1.28 * sd AS \"High\", scenario AS \"Your scenario\"\n  FROM future ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Actual"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "bars"
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Trend forecast"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "High"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 0
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 15
+       },
+       {
+        "id": "custom.fillBelowTo",
+        "value": "Low"
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "legend": true,
+         "tooltip": false,
+         "viz": false
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Low"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 0
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "legend": true,
+         "tooltip": false,
+         "viz": false
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Your scenario"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 8,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 11
+   }
+  },
+  {
+   "type": "row",
+   "title": "By business",
+   "id": 9,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "table",
+   "title": "Forecast by business (trend)",
+   "description": "Each business's own straight-line trend over the learning window, projected forward. Businesses with only a few days of sales get unreliable numbers.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH biz AS (SELECT DISTINCT business FROM monitor.sales WHERE business IN ($business)),\nd AS (\n  SELECT z.business, (g::date - (now() AT TIME ZONE 'Africa/Kampala')::date) AS x, coalesce(s.y, 0) AS y\n    FROM biz z CROSS JOIN generate_series((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int, (now() AT TIME ZONE 'Africa/Kampala')::date - 1, interval '1 day') g\n    LEFT JOIN (SELECT business, date_trunc('day', paid_at, 'Africa/Kampala')::date AS day, sum(amount) AS y FROM monitor.sales\n                WHERE business IN ($business) AND paid_at >= ((now() AT TIME ZONE 'Africa/Kampala')::date - ${lookback}::int)::timestamp AT TIME ZONE 'Africa/Kampala'\n                  AND paid_at < (now() AT TIME ZONE 'Africa/Kampala')::date::timestamp AT TIME ZONE 'Africa/Kampala' GROUP BY 1, 2) s\n           ON s.business = z.business AND s.day = g::date),\nfit AS (SELECT business, regr_intercept(y, x) AS a, regr_slope(y, x) AS b, sum(y) AS learned FROM d GROUP BY 1)\nSELECT business AS \"Business\", learned AS \"Sales in learning window\",\n       (SELECT sum(greatest(0, a + b * i)) FROM generate_series(0, 29) i) AS \"Next 30 days\",\n       (SELECT sum(greatest(0, a + b * i)) FROM generate_series(0, 89) i) AS \"Next 90 days\",\n       100.0 * b * 30 / nullif(a, 0) AS \"Trend per month\"\n  FROM fit ORDER BY 3 DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sales in learning window"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Next 30 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Next 90 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Trend per month"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#d03b3b"
+          },
+          {
+           "value": 0,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 0,
+    "y": 17,
+    "w": 24,
+    "h": 7
+   }
+  }
+ ]
+}

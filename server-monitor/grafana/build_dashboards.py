@@ -14,7 +14,7 @@ WIFIDB = {"type": "grafana-postgresql-datasource", "uid": "wifidb"}
 # Status colours (reserved for state) and one series colour for single-series stats.
 GOOD, WARN, SERIOUS, CRIT, BLUE, MUTED = "#0ca30c", "#fab219", "#ec835a", "#d03b3b", "#3987e5", "#898781"
 
-CORE_UNITS = "freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|caa-recruitment|postgresql@18-main"
+CORE_UNITS = "freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|postgresql@18-main"
 
 
 def thresholds(*steps):
@@ -50,7 +50,7 @@ def calm(panel):
 
 # Every metric this stack produces starts with one of these; scope() adds server="$server" to each selector.
 OUR_METRIC = re.compile(
-    r'(?<![\w"$.])((?:node|container|systemd|app|probe|radius|router|billing|pg|nginx|security|tls|log|kernel|'
+    r'(?<![\w"$.])((?:node|container|systemd|app|probe|radius|router|billing|pg|redis|nginx|security|tls|log|kernel|'
     r'collector|relay|journal|noc|server)_[A-Za-z0-9_]*|ALERTS)(\{([^}]*)\})?(?![\w(])')
 
 
@@ -75,12 +75,32 @@ SERVER_VAR = {"type": "query", "name": "server", "label": "Server", "datasource"
               "current": {"text": "contabo", "value": "contabo"}, "sort": 1, "includeAll": False, "multi": False}
 
 
+CATEGORY_FOR = {
+    "srv-overview": ("01 · Operations & Infrastructure", "cat-overview"),
+    "srv-host": ("01 · Operations & Infrastructure", "cat-infra"),
+    "srv-containers": ("01 · Operations & Infrastructure", "cat-infra"),
+    "srv-databases": ("01 · Operations & Infrastructure", "cat-infra"),
+    "srv-websites": ("02 · Apps & Traffic", "cat-apps"),
+    "srv-api": ("02 · Apps & Traffic", "cat-apps"),
+    "srv-live": ("02 · Apps & Traffic", "cat-apps"),
+    "srv-logs": ("02 · Apps & Traffic", "cat-apps"),
+    "srv-radius": ("03 · AirPairy & Business", "cat-business"),
+    "srv-business": ("03 · AirPairy & Business", "cat-business"),
+    "srv-payments": ("03 · AirPairy & Business", "cat-business"),
+    "srv-finance": ("03 · AirPairy & Business", "cat-business"),
+    "srv-forecast": ("03 · AirPairy & Business", "cat-forecast"),
+    "srv-security": ("04 · Security", "cat-security"),
+}
+
+
 class Board:
-    def __init__(self, uid, title, tags=(), refresh="15s", time_from="now-6h", servers_from="server_up"):
+    def __init__(self, uid, title, tags=(), refresh="15s", time_from="now-6h", servers_from="server_up", time_to="now"):
         # servers_from: metric whose servers fill the picker (boards for things only some servers run)
-        self.uid, self.title, self.tags = uid, title, ["server-monitor", *tags]
+        self.uid, self.title = uid, title
+        _, cat_tag = CATEGORY_FOR.get(uid, ("01 · Operations & Infrastructure", "cat-infra"))
+        self.tags = [cat_tag, *tags]
         self.servers_from = servers_from
-        self.refresh, self.time_from = refresh, time_from
+        self.refresh, self.time_from, self.time_to = refresh, time_from, time_to
         self.panels, self.vars = [], []
         self.x = self.y = self.row_h = 0
         self.next_id = 1
@@ -119,6 +139,13 @@ class Board:
 
     def json(self):
         for p in self.panels:
+            fc = p.get("fieldConfig", {})
+            if fc.get("defaults", {}).get("unit") == UGX:
+                fc["defaults"]["decimals"] = 2
+            for o in fc.get("overrides", []):
+                props = o.get("properties", [])
+                if any(x.get("id") == "unit" and x.get("value") == UGX for x in props):
+                    props[:] = [x for x in props if x.get("id") != "decimals"] + [{"id": "decimals", "value": 2}]
             for t in p.get("targets", []):
                 if t.get("datasource", {}).get("type") == "loki":
                     t["expr"] = scope_logs(t["expr"])
@@ -126,10 +153,23 @@ class Board:
                     t["expr"] = scope(t["expr"])
         return {
             "uid": self.uid, "title": self.title, "tags": self.tags, "schemaVersion": 41,
-            "time": {"from": self.time_from, "to": "now"}, "refresh": self.refresh, "timezone": "Africa/Kampala",
+            "time": {"from": self.time_from, "to": self.time_to}, "refresh": self.refresh, "timezone": "Africa/Kampala",
             "graphTooltip": 1, "editable": True, "fiscalYearStartMonth": 0,
-            "links": [{"type": "dashboards", "tags": ["server-monitor"], "asDropdown": False,
-                       "title": "Dashboards", "includeVars": True, "keepTime": True}],
+            # Clean single-row categorized navigation bar across every dashboard.
+            "links": [
+                {"type": "link", "title": "Overview", "url": "/d/srv-overview/server-overview", "icon": "dashboard",
+                 "includeVars": True, "keepTime": self.uid != "srv-forecast"},
+                {"type": "dashboards", "tags": ["cat-infra"], "asDropdown": True,
+                 "title": "Infrastructure", "includeVars": True, "keepTime": self.uid != "srv-forecast"},
+                {"type": "dashboards", "tags": ["cat-apps"], "asDropdown": True,
+                 "title": "Apps & Traffic", "includeVars": True, "keepTime": self.uid != "srv-forecast"},
+                {"type": "dashboards", "tags": ["cat-business"], "asDropdown": True,
+                 "title": "AirPairy & Business", "includeVars": True, "keepTime": self.uid != "srv-forecast"},
+                {"type": "link", "title": "Sales Forecast", "url": "/d/srv-forecast/sales-forecast", "icon": "bolt",
+                 "includeVars": True, "keepTime": False},
+                {"type": "link", "title": "Security", "url": "/d/srv-security/security", "icon": "shield",
+                 "includeVars": True, "keepTime": self.uid != "srv-forecast"},
+            ],
             "templating": {"list": [dict(SERVER_VAR, query={"query": f"label_values({self.servers_from}, server)", "refId": "server"})] + self.vars}, "annotations": {"list": []},
             "panels": self.panels,
         }
@@ -361,41 +401,93 @@ def line(title, targets, unit="none", max_=None, **kw):
     return p
 
 
+SWAP = '(node_memory_bytes{kind="SwapTotal"} - on(server) node_memory_bytes{kind="SwapFree"}) / on(server) clamp_min(node_memory_bytes{kind="SwapTotal"}, 1) * 100'
+CORE_APPS_UP = ('count(app_up{app=~"wifi-backend-green|wifi-frontend-green|wifi-worker|school-identity-backend-1|school-identity-frontend-1"} == 1) '
+                'or vector(0)')
+
+
 def overview():
     b = Board("srv-overview", "Server Overview")
 
-    b.row("$server · status")
+    b.row("$server · Executive Status")
     b.add(kpi("Server", "server_up", th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Online", "● Unreachable"),
               desc="Can this PC reach the server over SSH right now?"), 4, 4)
+    b.add(kpi("Core apps (AirPairy + Synergy)", CORE_APPS_UP,
+              th=thresholds((None, CRIT), (5, GOOD)),
+              desc="Live core services running: AirPairy backend, frontend & worker + Synergy backend & frontend (5 = all healthy).",
+              links=link("Sites & Apps", "srv-websites")), 4, 4)
+    b.add(kpi("WiFi users online", "radius_online_users", trend=True, links=link("WiFi & RADIUS", "srv-radius")), 4, 4)
     b.add(kpi("Revenue today (UGX)", 'sum(billing_revenue{window="today"}) or vector(0)', "locale",
               links=link("Business", "srv-business")), 4, 4)
-    b.add(kpi("WiFi users online", "radius_online_users", trend=True, links=link("WiFi & RADIUS", "srv-radius")), 4, 4)
-    b.add(kpi("Sites & apps down", '(count(probe_success == 0) or vector(0)) + (count(app_up{routed="live"} == 0) or vector(0))',
-              th=thresholds((None, "text"), (1, CRIT)), links=link("Sites & Apps", "srv-websites")), 4, 4)
     b.add(kpi("Active alerts", 'count(ALERTS{alertstate="firing", severity!="info"}) or vector(0)',
               th=thresholds((None, "text"), (1, WARN)), desc="Details in the table at the bottom."), 4, 4)
-    b.add(kpi("Security updates", 'node_pending_updates{kind="security"}', th=thresholds((None, "text"), (1, WARN)),
-              links=link("Server details", "srv-host")), 4, 4)
+    b.add(kpi("Server uptime", "node_uptime_seconds", "dtdurations", decimals=0,
+              desc="Time since Contabo last rebooted. A sudden drop to minutes means an unexpected reboot.",
+              links=link("Server Health", "srv-host")), 4, 4)
 
-    b.row("Resources")
+    b.row("Resources & Capacity")
     calm = thresholds((None, BLUE), (70, WARN), (90, CRIT))
-    b.add(gauge("CPU", CPU, th=calm, links=link("Server details", "srv-host")), 6, 6)
-    b.add(gauge("Memory", MEM, th=calm), 6, 6)
-    b.add(gauge("Disk", DISK, th=thresholds((None, BLUE), (75, WARN), (85, CRIT))), 6, 6)
+    b.add(gauge("CPU", CPU, th=calm, links=link("Server Health", "srv-host")), 5, 6)
+    b.add(gauge("Memory", MEM, th=calm, links=link("Server Health", "srv-host")), 5, 6)
+    b.add(gauge("Disk (/)", DISK, th=thresholds((None, BLUE), (75, WARN), (85, CRIT))), 5, 6)
+    b.add(gauge("Swap used", SWAP, th=thresholds((None, BLUE), (40, WARN), (75, CRIT)),
+                desc="High swap usage is an early warning of memory pressure before the Linux OOM killer triggers."), 4, 6)
     b.add(gauge("Load (1 min)", 'node_load{window="1m"}', "none", thresholds((None, BLUE), (5, WARN), (8, CRIT)), 0, 12, 2,
-                desc="6 cores: sustained load above ~6 means work is queueing."), 6, 6)
+                desc="6 cores: sustained load above ~6 means work is queueing."), 5, 6)
 
-    b.row("Trends")
+    b.row("AirPairy & Synergy · API Traffic")
+    api_base = '{source="nginx_access"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com`'
+    api_overview = ts("AirPairy & Synergy API requests", [
+        loki(f'sum(rate({api_base} |~ `host=app\\.` != `/api/router/` != `/api/internal/winbox/` [$__auto])) or vector(0)',
+             ref="A", legend="AirPairy · Portal, Payments & Dashboard"),
+        loki(f'sum(rate({api_base} |~ `host=app\\.` |~ `/api/(router|internal/winbox)/` [$__auto])) or vector(0)',
+             ref="B", legend="AirPairy · Router & WinBox Sync"),
+        loki(f'sum(rate({api_base} |~ `host=schools\\.` [$__auto])) or vector(0)',
+             ref="C", legend="Synergy · School Identity API"),
+        loki('sum(rate({source="nginx_access", status="5xx"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` [$__auto])) or vector(0)',
+             ref="D", legend="API Server Errors (5xx)")],
+        "reqps", fill=14,
+        legend_mode="table", legend_calcs=["lastNotNull", "mean", "max"],
+        overrides=[
+            col("AirPairy · Portal, Payments & Dashboard", color=fixed(BLUE)),
+            col("AirPairy · Router & WinBox Sync", color=fixed(AQUA), custom__fillOpacity=6),
+            col("Synergy · School Identity API", color=fixed(VIOLET)),
+            col("API Server Errors (5xx)", color=fixed(CRIT), custom__fillOpacity=0)],
+        desc=("Live /api/* traffic across your two core platforms:\n"
+              "• AirPairy (app.airpairy.com) — split between real user/captive-portal/payment calls "
+              "and background MikroTik router + WinBox relay heartbeats so human traffic spikes stand out clearly.\n"
+              "• Synergy (schools.airpairy.com) — school IT admin, student/staff/visitor APIs, and public registration.\n"
+              "• API Server Errors (5xx) — any /api/* request that failed on the backend (should stay at 0).\n"
+              "Click the panel link (↗) to open the full API Traffic dashboard."))
+    api_overview["links"] = link("Open API Traffic dashboard", "srv-api")
+    b.add(api_overview, 15, 9)
+
+    api_lat = line("API response time (p95, true speed)", [
+        loki(f'quantile_over_time(0.95, {api_base} |~ `host=app\\.` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)',
+             ref="A", legend="AirPairy API (p95)"),
+        loki(f'quantile_over_time(0.95, {api_base} |~ `host=schools\\.` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)',
+             ref="B", legend="Synergy API (p95)")],
+        "s", th=thresholds((None, BLUE), (1, WARN), (3, CRIT)),
+        legend_mode="table", legend_calcs=["lastNotNull", "mean", "max"],
+        overrides=[col("AirPairy API (p95)", color=fixed(BLUE)), col("Synergy API (p95)", color=fixed(VIOLET))],
+        desc=("95th-percentile API latency: 95% of real API calls finish faster than this line.\n"
+              "• Under 0.5s = snappy  • 1s+ (amber) = noticeable delay  • 3s+ (red) = slow.\n"
+              "• MikroTik management.rsc (?wait=8) long-poll requests are intentionally excluded so their 8-second hold time "
+              "never distorts true user and payment API speed."))
+    api_lat["links"] = link("Open API Traffic dashboard", "srv-api")
+    b.add(api_lat, 9, 9)
+
+    b.row("System Trends & Top Memory Consumers")
     b.add(line("CPU and memory", [prom(CPU, "CPU", ref="A"), prom(MEM, "Memory", ref="B")], "percent", max_=100,
                overrides=[col("CPU", color=fixed(BLUE)), col("Memory", color=fixed(VIOLET))]), 12, 8)
+    b.add(bargauge("Top processes & JVMs by RAM (now)", "node_top_process_memory_bytes", "{{process}}", "bytes",
+                   thresholds((None, BLUE), (600_000_000, WARN), (1_000_000_000, CRIT)), mode="basic",
+                   desc="Live resident memory (RSS) of the heaviest processes on Contabo—including systemd Java services (AirPairy worker/backend) AND Docker containers."), 12, 8)
     b.add(area("WiFi users online", [prom("radius_online_users", "Users online")], color=VIOLET, fill=15,
                links=link("WiFi & RADIUS", "srv-radius")), 12, 8)
     b.add(line("Network throughput", [prom('sum(rate(node_network_receive_bytes_total{device!~"docker.*|br-.*"}[$__rate_interval]))', "In", ref="A"),
                                       prom('sum(rate(node_network_transmit_bytes_total{device!~"docker.*|br-.*"}[$__rate_interval]))', "Out", ref="B")],
                "Bps", overrides=[col("In", color=fixed(BLUE)), col("Out", color=fixed(AQUA))]), 12, 8)
-    b.add(line("HTTP requests", [prom("sum(rate(nginx_requests_total[$__rate_interval]))", "All", ref="A"),
-                                 prom('sum(rate(nginx_requests_total{status="5xx"}[$__rate_interval])) or vector(0)', "Server errors (5xx)", ref="B")],
-               "reqps", overrides=[col("All", color=fixed(BLUE)), col("Server errors (5xx)", color=fixed(CRIT))]), 12, 8)
 
     b.row("Needs attention")
     alerts = table("Active alerts", [prom(
@@ -417,7 +509,14 @@ def overview():
 
 # ---------------------------------------------------------------- Host details
 def host():
-    b = Board("srv-host", "Server Details")
+    b = Board("srv-host", "Server Health & Processes")
+    b.row("Top Processes & JVMs (Systemd + Containers)")
+    b.add(bargauge("Top processes & JVMs by RAM", "node_top_process_memory_bytes", "{{process}}", "bytes",
+                   thresholds((None, BLUE), (600_000_000, WARN), (1_000_000_000, CRIT)), mode="basic",
+                   desc="Live resident memory (RSS) across both systemd services (AirPairy JVMs, Postgres, Docker) and containers. Shows immediately what is eating server RAM."), 12, 9)
+    b.add(bargauge("Top processes & JVMs by CPU", "node_top_process_cpu_percent", "{{process}}", "percent",
+                   thresholds((None, BLUE), (50, WARN), (100, CRIT)), mode="basic",
+                   desc="Current CPU % per process group (100% = 1 full core; Contabo has 6 cores)."), 12, 9)
     b.row("Services")
     b.add(table("Services", [
         prom(f'max by (unit) (systemd_unit_active{{unit=~"{CORE_UNITS}"}})', instant=True, fmt="table", ref="A"),
@@ -874,6 +973,412 @@ SELECT $__timeGroupAlias(completed_at, $__interval),
     return b
 
 
+# ---------------------------------------------------------------- Hotspot Finances & Sales Forecast
+# Sales of the hotspot businesses (successful payments only) from the monitor.sales view: amounts, fees,
+# net, router, package, business and a plain customer number. No phone numbers, names or references.
+# Days and months are counted in Kampala time.
+TZ = "'Africa/Kampala'"
+UGX = "currency:UGX "   # Grafana groups this as UGX 3.52M / UGX 9.50K
+IN_BIZ = "business IN ($business)"
+CUR = f"$__timeFilter(paid_at) AND {IN_BIZ}"
+# the same length of time just before the picked range, for "vs previous period"
+PREV = (f"paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) "
+        f"AND paid_at < $__timeFrom()::timestamptz AND {IN_BIZ}")
+TODAY = f"(now() AT TIME ZONE {TZ})::date"
+DAY = f"date_trunc('day', paid_at, {TZ})"
+FEES = "gateway_fee"   # mobile money charge; the old platform_fee column is not taken off net (app ignores it)
+
+
+def biz_var():
+    return {"type": "query", "name": "business", "label": "Business", "datasource": WIFIDB,
+            "query": "SELECT DISTINCT business FROM monitor.sales ORDER BY 1", "definition": "SELECT DISTINCT business FROM monitor.sales ORDER BY 1",
+            "refresh": 1, "includeAll": True, "multi": True, "sort": 1,
+            "current": {"text": ["All"], "value": ["$__all"]}}
+
+
+def num_var(name):
+    """A typed number box as SQL: anything that isn't a plain number counts as 0."""
+    return (f"(CASE WHEN ${{{name}:sqlstring}} ~ '^-?[0-9]+(\\.[0-9]+)?$' "
+            f"THEN ${{{name}:sqlstring}}::numeric ELSE 0 END)")
+
+
+def fin_stat(title, query, unit=UGX, desc="", decimals=0, th=NEUTRAL, compare=True, invert=False):
+    """Number for the picked period. compare=True: query is an aggregate over monitor.sales, shown with the
+    % change from the period before (green up, red down; invert for costs)."""
+    if compare:
+        query = f"""
+SELECT $__timeFrom()::timestamptz AS time, ({query}) AS "{title}" FROM monitor.sales WHERE {PREV}
+UNION ALL
+SELECT $__timeTo()::timestamptz, ({query}) FROM monitor.sales WHERE {CUR}
+ORDER BY 1""".strip()
+    p = sql_stat(title, query, unit, th, decimals=decimals, desc=desc)
+    if compare:
+        p["targets"][0]["format"] = "time_series"
+        p["options"]["showPercentChange"] = True
+        p["options"]["percentChangeColorMode"] = "inverted" if invert else "standard"
+        p["description"] = (desc + " " if desc else "") + "The % compares with the same length of time just before."
+    p["options"]["text"] = {"titleSize": 13, "valueSize": 26}
+    return p
+
+
+def daily_ts(title, query, unit=UGX, bars=True, **kw):
+    p = sql_ts(title, query, unit, bars=bars, **kw)
+    p.pop("maxDataPoints", None)
+    p["interval"] = "1d"
+    return p
+
+
+def bars_by(title, query, xfield, unit=UGX, desc="", color=BLUE):
+    return {
+        "type": "barchart", "title": title, "description": desc, "datasource": WIFIDB, "targets": [sql(query)],
+        "fieldConfig": {"defaults": {"unit": unit, "decimals": 0, "color": fixed(color), "min": 0,
+                                     "custom": {"fillOpacity": 80, "lineWidth": 0, "gradientMode": "none",
+                                                "axisBorderShow": False}}, "overrides": []},
+        "options": {"xField": xfield, "orientation": "vertical", "showValue": "never", "barWidth": 0.8,
+                    "groupWidth": 0.7, "barRadius": 0.1, "stacking": "none", "xTickLabelRotation": 0, "xTickLabelSpacing": 60,
+                    "legend": {"showLegend": False, "displayMode": "list", "placement": "bottom"},
+                    "tooltip": {"mode": "single", "sort": "none"}},
+    }
+
+
+def money_cols(*names):
+    return [col(n, unit=UGX, decimals=0) for n in names]
+
+
+def growth_col(name):
+    return col(name, unit="percent", decimals=0, custom__cellOptions={"type": "color-text"},
+               thresholds=thresholds((None, CRIT), (0, GOOD)))
+
+
+def share_col(name):
+    return col(name, unit="percent", decimals=0, max=100,
+               custom__cellOptions={"type": "gauge", "mode": "basic", "valueDisplayMode": "text"},
+               color=fixed(BLUE))
+
+
+def finance():
+    b = Board("srv-finance", "Hotspot Finances", servers_from="radius_online_users", time_from="now-30d", refresh="5m")
+    b.vars.append(biz_var())
+
+    b.row("Selected period (the % compares with the same length of time just before)")
+    b.add(fin_stat("Gross sales", "coalesce(sum(amount), 0)",
+                   desc="Everything customers paid for WiFi in the period (successful payments)."), 4, 4)
+    b.add(fin_stat("Net to businesses", "coalesce(sum(net_amount), 0)",
+                   desc="What the businesses keep after gateway and platform fees."), 4, 4)
+    b.add(fin_stat("Fees", f"coalesce(sum({FEES}), 0)", invert=True,
+                   desc="Payment gateway fees plus platform fees taken from the sales."), 4, 4)
+    b.add(fin_stat("Fees % of sales", f"100.0 * sum({FEES}) / nullif(sum(amount), 0)", "percent", decimals=1, invert=True,
+                   desc="Share of every shilling that goes to fees."), 4, 4)
+    b.add(fin_stat("Number of sales", "count(*)", "none"), 4, 4)
+    b.add(fin_stat("Average sale", "avg(amount)", desc="Average amount per successful payment."), 4, 4)
+    b.add(fin_stat("Paying customers", "count(DISTINCT customer_no)", "none",
+                   desc="Different customers (phone or device) who paid at least once in the period."), 4, 4)
+    b.add(fin_stat("New customers", "count(*) FILTER (WHERE first_purchase)", "none",
+                   desc="Customers whose first ever purchase was in the period."), 4, 4)
+    b.add(fin_stat("Sales from returning customers", "100.0 * count(*) FILTER (WHERE NOT first_purchase) / nullif(count(*), 0)",
+                   "percent", decimals=0,
+                   desc="Share of sales made by customers who had bought before. Higher means customers come back."), 4, 4)
+    b.add(fin_stat("Revenue per customer", "sum(amount) / nullif(count(DISTINCT customer_no), 0)",
+                   desc="Gross sales divided by paying customers in the period."), 4, 4)
+    b.add(fin_stat("Sales per day", "sum(amount) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400)",
+                   desc="Average gross sales per day in the period."), 4, 4)
+    b.add(fin_stat("Revenue per router per day",
+                   "sum(amount) / nullif(count(DISTINCT router), 0) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400)",
+                   desc="Average daily sales of one router that made at least one sale in the period."), 4, 4)
+
+    b.row("This month (calendar month, whatever the time picker says)")
+    month = f"paid_at >= date_trunc('month', now(), {TZ}) AND {IN_BIZ}"
+    last_month_so_far = (f"paid_at >= date_trunc('month', now(), {TZ}) - interval '1 month' "
+                         f"AND paid_at < now() - interval '1 month' AND {IN_BIZ}")
+    days_in = f"extract(day FROM (date_trunc('month', now(), {TZ}) + interval '1 month' - interval '1 day') AT TIME ZONE {TZ})"
+    days_gone = f"(extract(epoch FROM now() - date_trunc('month', now(), {TZ})) / 86400)"
+    target = f"(SELECT nullif(sum(monthly_target), 0) FROM monitor.businesses WHERE {IN_BIZ})"
+    y = b.y
+    b.at(fin_stat("Sales so far this month", f"SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE {month}", compare=False), 0, y, 5, 4)
+    b.at(fin_stat("Same point last month", f"SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE {last_month_so_far}", compare=False,
+                  desc="Sales from the 1st of last month up to the same day and hour."), 0, y + 4, 5, 4)
+    b.at(fin_stat("Projected month end", f"SELECT coalesce(sum(amount), 0) / greatest({days_gone}, 0.5) * {days_in} FROM monitor.sales WHERE {month}",
+                  compare=False, desc="If the rest of the month sells at the same daily pace as so far."), 5, y, 5, 4)
+    b.at(fin_stat("Monthly target", f"SELECT {target}", compare=False,
+                  desc="Sum of the monthly sales targets the businesses set in the billing app."), 5, y + 4, 5, 4)
+    b.panels[-1]["fieldConfig"]["defaults"]["noValue"] = "Not set in the billing app"
+    g = gauge("Projected vs target", "", "percent", th=thresholds((None, CRIT), (80, WARN), (100, GOOD)), max_=150,
+              desc="Projected month-end sales as a % of the monthly target.")
+    g.update(datasource=WIFIDB, targets=[sql(f"SELECT 100.0 * coalesce(sum(amount), 0) / greatest({days_gone}, 0.5) * {days_in} / {target} "
+                                             f"FROM monitor.sales WHERE {month}")])
+    g["fieldConfig"]["defaults"]["noValue"] = "No target set"
+    b.at(g, 10, y, 4, 8)
+    pace = daily_ts("This month vs last month (running total)", f"""
+WITH s AS (
+  SELECT {DAY} AS day, sum(amount) AS y FROM monitor.sales
+   WHERE {IN_BIZ} AND paid_at >= date_trunc('month', now(), {TZ}) - interval '1 month' GROUP BY 1)
+SELECT d AS time,
+       CASE WHEN d <= now() THEN (SELECT coalesce(sum(y), 0) FROM s
+                                   WHERE day >= date_trunc('month', now(), {TZ}) AND day <= d) END AS "This month",
+       (SELECT coalesce(sum(y), 0) FROM s
+         WHERE day < date_trunc('month', now(), {TZ}) AND day <= d - interval '1 month') AS "Last month"
+  FROM generate_series(date_trunc('month', now(), {TZ}), date_trunc('month', now(), {TZ}) + interval '1 month' - interval '1 day', interval '1 day') d
+ ORDER BY 1""".strip(), bars=False, legend_mode="list",
+                    overrides=[col("This month", color=fixed(BLUE)),
+                               col("Last month", color=fixed(MUTED), custom__lineStyle={"fill": "dash", "dash": [6, 4]})],
+                    desc="Running total of sales day by day: are we ahead of or behind last month?")
+    pace["timeFrom"] = "now/M"
+    pace["hideTimeOverride"] = True
+    pace["fieldConfig"]["defaults"]["custom"]["lineInterpolation"] = "stepAfter"
+    pace["fieldConfig"]["defaults"]["custom"]["spanNulls"] = False
+    b.at(pace, 14, y, 10, 8)
+    b.y, b.row_h = y, 8
+
+    b.row("Trends")
+    b.add(daily_ts("Daily sales: net and fees", f"""
+SELECT {DAY} AS time, sum(net_amount) AS "Net to businesses", sum({FEES}) AS "Fees"
+  FROM monitor.sales WHERE {CUR} GROUP BY 1 ORDER BY 1""".strip(), stack=True, legend_mode="table", legend_calcs=["sum", "mean"],
+                   overrides=[col("Net to businesses", color=fixed(BLUE)), col("Fees", color=fixed(ORANGE))],
+                   desc="Each bar is one day's gross sales, split into what the businesses keep and the fees."), 16, 9)
+    avg7 = daily_ts("7-day average sales", f"""
+WITH s AS (
+  SELECT {DAY} AS day, sum(amount) AS y FROM monitor.sales
+   WHERE {IN_BIZ} AND paid_at >= date_trunc('day', $__timeFrom()::timestamptz, {TZ}) - interval '6 days'
+     AND paid_at <= $__timeTo() GROUP BY 1),
+d AS (
+  SELECT g AS day, coalesce(s.y, 0) AS gross
+    FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz, {TZ}) - interval '6 days',
+                         date_trunc('day', $__timeTo()::timestamptz, {TZ}), interval '1 day') g LEFT JOIN s ON s.day = g)
+SELECT day AS time, avg(gross) OVER (ORDER BY day ROWS 6 PRECEDING) AS "7-day average"
+  FROM d ORDER BY 1 OFFSET 6""".strip(), bars=False, overrides=[col("7-day average", color=fixed(BLUE))],
+                    desc="Smooths out busy and quiet days to show the real direction of sales.")
+    b.add(avg7, 8, 9)
+    b.add(daily_ts("Weekly sales", f"""
+SELECT date_trunc('week', paid_at, {TZ}) AS time, sum(amount) AS "Gross sales"
+  FROM monitor.sales WHERE {CUR} GROUP BY 1 ORDER BY 1""".strip(), overrides=[col("Gross sales", color=fixed(BLUE))],
+                   desc="Weeks start on Monday. The first and last week may be partly outside the time range."), 8, 8)
+    growth = daily_ts("Week-on-week growth", f"""
+WITH w AS (
+  SELECT date_trunc('week', paid_at, {TZ}) AS wk, sum(amount) AS gross FROM monitor.sales
+   WHERE {IN_BIZ} AND paid_at >= $__timeFrom()::timestamptz - interval '7 days' AND paid_at < $__timeTo()::timestamptz
+   GROUP BY 1)
+SELECT wk AS time, 100.0 * (gross - lag(gross) OVER (ORDER BY wk)) / nullif(lag(gross) OVER (ORDER BY wk), 0) AS "Growth"
+  FROM w WHERE wk < date_trunc('week', now(), {TZ}) ORDER BY 1 OFFSET 1""".strip(), "percent",
+                      th=thresholds((None, CRIT), (0, GOOD)),
+                      desc="How much each full week's sales grew compared with the week before. The current week is left out until it ends.")
+    growth["fieldConfig"]["defaults"]["color"] = {"mode": "thresholds"}
+    growth["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "off"}
+    growth["fieldConfig"]["defaults"]["custom"]["axisSoftMin"] = None
+    b.add(growth, 8, 8)
+    b.add(daily_ts("New vs returning customers per week", f"""
+SELECT date_trunc('week', paid_at, {TZ}) AS time,
+       count(DISTINCT customer_no) FILTER (WHERE first_purchase) AS "New",
+       count(DISTINCT customer_no) - count(DISTINCT customer_no) FILTER (WHERE first_purchase) AS "Returning"
+  FROM monitor.sales WHERE {CUR} GROUP BY 1 ORDER BY 1""".strip(), "none", stack=True,
+                   overrides=[col("New", color=fixed(AQUA)), col("Returning", color=fixed(BLUE))],
+                   desc="Different customers who paid each week: first-timers vs people who had bought before."), 8, 8)
+    b.add(table("Month by month", [sql(f"""
+WITH m AS (
+  SELECT date_trunc('month', paid_at, {TZ}) AS mo, sum(amount) AS gross, sum(net_amount) AS net, sum({FEES}) AS fees,
+         count(*) AS n, count(DISTINCT customer_no) AS customers, count(*) FILTER (WHERE first_purchase) AS new_c
+    FROM monitor.sales WHERE {IN_BIZ} GROUP BY 1)
+SELECT to_char(mo, 'YYYY Mon') AS "Month", gross AS "Gross sales", net AS "Net to businesses", fees AS "Fees",
+       n AS "Sales", round(gross / n) AS "Average sale", customers AS "Customers", new_c AS "New customers",
+       100.0 * (gross - gross_before) / nullif(gross_before, 0) AS "Growth"
+  FROM (SELECT m.*, CASE WHEN mo = date_trunc('month', now(), {TZ})
+                         -- running month: compare with the same days of last month, not all of it
+                         THEN (SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE {IN_BIZ}
+                                AND paid_at >= mo - interval '1 month' AND paid_at < now() - interval '1 month')
+                         ELSE lag(gross) OVER (ORDER BY mo) END AS gross_before FROM m) m
+ ORDER BY mo DESC""")], ds=WIFIDB, merge=False,
+                desc="All months since the first sale, whatever the time picker says. Growth for the running month compares with the same days of last month.",
+                overrides=money_cols("Gross sales", "Net to businesses", "Fees", "Average sale") + [growth_col("Growth")]), 24, 7)
+
+    b.row("Where the money comes from")
+    biz = f"""
+WITH cur AS (SELECT business, sum(amount) AS gross, sum(net_amount) AS net, sum({FEES}) AS fees, count(*) AS n,
+                    count(DISTINCT customer_no) AS customers, count(DISTINCT router) AS routers
+               FROM monitor.sales WHERE {CUR} GROUP BY 1),
+     prev AS (SELECT business, sum(amount) AS gross FROM monitor.sales WHERE {PREV} GROUP BY 1),
+     mtd AS (SELECT business, sum(amount) AS gross FROM monitor.sales WHERE {month} GROUP BY 1)
+SELECT c.business AS "Business", c.gross AS "Gross sales", c.net AS "Net", c.fees AS "Fees", c.n AS "Sales",
+       round(c.gross / c.n) AS "Average sale", c.customers AS "Customers", c.routers AS "Routers",
+       100.0 * (c.gross - p.gross) / nullif(p.gross, 0) AS "Growth",
+       100.0 * c.gross / nullif(sum(c.gross) OVER (), 0) AS "Share",
+       100.0 * coalesce(m.gross, 0) / nullif(t.monthly_target, 0) AS "Month target"
+  FROM cur c LEFT JOIN prev p USING (business) LEFT JOIN mtd m USING (business)
+  LEFT JOIN monitor.businesses t ON t.business = c.business
+ ORDER BY 2 DESC"""
+    b.add(table("By business", [sql(biz)], ds=WIFIDB, merge=False,
+                desc="Growth compares with the same length of time just before. Month target = sales so far this calendar month as a % of the business's monthly target.",
+                overrides=money_cols("Gross sales", "Net", "Fees", "Average sale") + [growth_col("Growth"), share_col("Share"),
+                          col("Month target", unit="percent", decimals=0, custom__cellOptions={"type": "color-text"},
+                              thresholds=thresholds((None, WARN), (100, GOOD)))]), 24, 7)
+    b.add(table("By router", [sql(f"""
+SELECT router AS "Router", business AS "Business", sum(amount) AS "Gross sales", count(*) AS "Sales",
+       count(DISTINCT customer_no) AS "Customers",
+       sum(amount) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - greatest($__timeFrom()::timestamptz, min(r.created_at))) / 86400) AS "Per day",
+       100.0 * sum(amount) / nullif(sum(sum(amount)) OVER (), 0) AS "Share"
+  FROM monitor.sales s LEFT JOIN (SELECT router AS rname, min(created_at) AS created_at FROM monitor.routers GROUP BY 1) r ON r.rname = s.router
+ WHERE {CUR.replace('paid_at', 's.paid_at').replace('business IN', 's.business IN')} GROUP BY 1, 2 ORDER BY 3 DESC""")], ds=WIFIDB, merge=False,
+                desc="Per day counts only the days since the router was added, so new routers aren't made to look weak.",
+                overrides=money_cols("Gross sales", "Per day") + [share_col("Share")]), 12, 8)
+    b.add(table("By package", [sql(f"""
+SELECT package AS "Package", max(package_price) AS "Price", count(*) AS "Sales", sum(amount) AS "Gross sales",
+       100.0 * sum(amount) / nullif(sum(sum(amount)) OVER (), 0) AS "Share"
+  FROM monitor.sales WHERE {CUR} GROUP BY 1 ORDER BY 4 DESC""")], ds=WIFIDB, merge=False,
+                overrides=money_cols("Price", "Gross sales") + [share_col("Share")]), 12, 8)
+    b.add(table("By mobile money network", [sql(f"""
+SELECT network AS "Network", count(*) AS "Sales", sum(amount) AS "Gross sales", sum({FEES}) AS "Fees",
+       100.0 * sum({FEES}) / nullif(sum(amount), 0) AS "Fees %",
+       100.0 * sum(amount) / nullif(sum(sum(amount)) OVER (), 0) AS "Share"
+  FROM monitor.sales WHERE {CUR} GROUP BY 1 ORDER BY 3 DESC""")], ds=WIFIDB, merge=False,
+                overrides=money_cols("Gross sales", "Fees") + [col("Fees %", unit="percent", decimals=1), share_col("Share")]), 8, 7)
+    b.add(bars_by("Average sales by hour of day", f"""
+SELECT lpad(h::text, 2, '0') || ':00' AS "Hour",
+       coalesce((SELECT sum(amount) FROM monitor.sales WHERE {CUR} AND extract(hour FROM paid_at AT TIME ZONE {TZ}) = h), 0)
+       / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400) AS "Average sales"
+  FROM generate_series(0, 23) h ORDER BY h""", "Hour",
+                  desc="Average sales in each hour of the day (Kampala time) over the period: when customers buy."), 8, 7)
+    b.add(bars_by("Average sales by weekday", f"""
+SELECT to_char(date '2024-01-01' + (d - 1), 'Dy') AS "Day",
+       coalesce((SELECT sum(amount) FROM monitor.sales WHERE {CUR} AND extract(isodow FROM paid_at AT TIME ZONE {TZ}) = d), 0)
+       / greatest(1, (SELECT count(*) FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz, {TZ}),
+                                                           $__timeTo()::timestamptz - interval '1 second', interval '1 day') g
+                       WHERE extract(isodow FROM g AT TIME ZONE {TZ}) = d)) AS "Average sales"
+  FROM generate_series(1, 7) d ORDER BY d""", "Day",
+                  desc="Average sales on each day of the week over the period."), 8, 7)
+
+    b.row("Cash: wallets and withdrawals")
+    wallet = f"FROM monitor.wallets WHERE {IN_BIZ}"
+    b.add(fin_stat("Available in wallets", f"SELECT coalesce(sum(available_balance), 0) {wallet}", compare=False,
+                   desc="Money the businesses can withdraw now."), 6, 4)
+    b.add(fin_stat("Pending", f"SELECT coalesce(sum(pending_balance), 0) {wallet}", compare=False,
+                   desc="Collected but not yet released to the wallets."), 6, 4)
+    b.add(fin_stat("Reserved", f"SELECT coalesce(sum(reserved_balance), 0) {wallet}", compare=False,
+                   desc="Held for withdrawals that are being paid out."), 6, 4)
+    b.add(fin_stat("Withdrawn in period",
+                   f"SELECT coalesce(sum(amount), 0) FROM monitor.withdrawals WHERE status = 'COMPLETED' AND $__timeFilter(completed_at) AND {IN_BIZ}",
+                   compare=False, desc="Money paid out to the businesses in the time range."), 6, 4)
+    b.add(daily_ts("Withdrawals", f"""
+SELECT date_trunc('day', completed_at, {TZ}) AS time, sum(amount) AS "Paid out", sum(fee) AS "Withdrawal fees"
+  FROM monitor.withdrawals WHERE status = 'COMPLETED' AND $__timeFilter(completed_at) AND {IN_BIZ}
+ GROUP BY 1 ORDER BY 1""".strip(), stack=True, overrides=[col("Paid out", color=fixed(BLUE)), col("Withdrawal fees", color=fixed(ORANGE))],
+                   legend_mode="table", legend_calcs=["sum"]), 12, 8)
+    b.add(table("Wallets by business", [sql(f"""
+SELECT business AS "Business", available_balance AS "Available", pending_balance AS "Pending", reserved_balance AS "Reserved",
+       total_collected AS "Collected (all time)", total_fees AS "Fees (all time)", total_withdrawn AS "Withdrawn (all time)"
+  {wallet} ORDER BY 2 DESC""")], ds=WIFIDB, merge=False,
+                overrides=money_cols("Available", "Pending", "Reserved", "Collected (all time)", "Fees (all time)", "Withdrawn (all time)")), 12, 8)
+    return b
+
+
+def forecast():
+    b = Board("srv-forecast", "Sales Forecast", servers_from="radius_online_users", time_from="now-60d", time_to="now+90d", refresh="1h")
+    b.vars += [
+        biz_var(),
+        {"type": "custom", "name": "lookback", "label": "Learn from last", "query": "14 days : 14,28 days : 28,42 days : 42,56 days : 56",
+         "current": {"text": "28 days", "value": "28"}, "options": []},
+        {"type": "textbox", "name": "growth", "label": "Your guess: monthly growth %", "query": "10", "current": {"text": "10", "value": "10"}},
+        {"type": "textbox", "name": "price", "label": "Price change %", "query": "0", "current": {"text": "0", "value": "0"}},
+        {"type": "textbox", "name": "routers", "label": "Extra routers", "query": "0", "current": {"text": "0", "value": "0"}},
+    ]
+    # Daily sales over the learning window (zero for days with no sales), the straight-line trend through
+    # them, a weekday pattern measured against that trend, and how far real days strayed from it.
+    model = f"""
+WITH s AS (
+  SELECT {DAY}::date AS day, sum(amount) AS y FROM monitor.sales
+   WHERE {IN_BIZ} AND paid_at >= ({TODAY} - ${{lookback}}::int)::timestamp AT TIME ZONE {TZ}
+     AND paid_at < {TODAY}::timestamp AT TIME ZONE {TZ} GROUP BY 1),
+d AS (
+  SELECT g::date AS day, (g::date - {TODAY}) AS x, coalesce(s.y, 0) AS y
+    FROM generate_series({TODAY} - ${{lookback}}::int, {TODAY} - 1, interval '1 day') g LEFT JOIN s ON s.day = g::date),
+fit AS (SELECT regr_intercept(y, x) AS a, regr_slope(y, x) AS b, avg(y) AS mean FROM d),
+wk AS (SELECT extract(isodow FROM d.day) AS dow,
+              coalesce(avg(d.y / nullif(f.a + f.b * d.x, 0)) FILTER (WHERE f.a + f.b * d.x > 0), 1) AS f
+         FROM d, fit f GROUP BY 1),
+err AS (SELECT coalesce(stddev_samp(d.y - greatest(0, f.a + f.b * d.x) * w.f), 0) AS sd
+          FROM d, fit f, wk w WHERE w.dow = extract(isodow FROM d.day)),
+routers AS (SELECT greatest(1, count(DISTINCT router)) AS n FROM monitor.sales
+             WHERE {IN_BIZ} AND paid_at >= ({TODAY} - ${{lookback}}::int) AT TIME ZONE {TZ}),
+future AS (
+  SELECT ({TODAY} + i) AS day, i,
+         greatest(0, f.a + f.b * i) * coalesce(w.f, 1) AS trend,
+         coalesce(nullif(greatest(f.a, 0), 0), f.mean) * coalesce(w.f, 1) * power(1 + {num_var('growth')} / 100, i / 30.0)
+           * (1 + {num_var('price')} / 100) * (1 + {num_var('routers')} / r.n) AS scenario,
+         e.sd
+    FROM generate_series(0, 90) i CROSS JOIN fit f CROSS JOIN err e CROSS JOIN routers r
+    LEFT JOIN wk w ON w.dow = extract(isodow FROM {TODAY} + i))"""
+
+    b.row("Next 30 and 90 days")
+    def total(title, col_, days, desc):
+        return fin_stat(title, f"{model}\nSELECT sum({col_}) FROM future WHERE i < {days}", compare=False, desc=desc)
+    b.add(total("Next 30 days (trend)", "trend", 30,
+                "Sales expected over the next 30 days if the recent trend carries on, with the usual weekday pattern."), 4, 4)
+    b.add(total("Next 90 days (trend)", "trend", 90, "Same, for the next 90 days. The further out, the less certain."), 4, 4)
+    b.add(total("Next 30 days (your scenario)", "scenario", 30,
+                "Starts from today's daily sales level (the trend line today), then grows by your monthly growth %, adjusted for your price change and extra routers."), 4, 4)
+    b.add(total("Next 90 days (your scenario)", "scenario", 90, "Same, for the next 90 days."), 4, 4)
+    b.add(fin_stat("Projected this month", f"""{model}
+SELECT (SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE {IN_BIZ} AND paid_at >= date_trunc('month', now(), {TZ}))
+     + coalesce((SELECT sum(trend) FROM future WHERE i > 0 AND day < (date_trunc('month', {TODAY}) + interval '1 month')::date), 0)
+     + (SELECT trend FROM future WHERE i = 0) * (1 - extract(epoch FROM now() - date_trunc('day', now(), {TZ})) / 86400)""",
+                   compare=False, desc="Sales so far this month plus the trend forecast for the rest of the month."), 4, 4)
+    b.add(fin_stat("Trend growth per month", f"""{model}
+SELECT 100.0 * f.b * 30 / nullif(f.a, 0) FROM fit f""", "percent", decimals=0, compare=False,
+                   th=thresholds((None, CRIT), (0, GOOD)),
+                   desc="How fast the straight-line trend is rising, as a % of today's trend level per 30 days."), 4, 4)
+
+    chart = sql_ts("Daily sales: actual, trend forecast and your scenario", "", UGX, bars=False)
+    chart.pop("maxDataPoints", None)
+    chart["interval"] = "1d"
+    chart["targets"] = [
+        dict(sql(f"""
+WITH s AS (
+  SELECT {DAY} AS day, sum(amount) AS y FROM monitor.sales
+   WHERE {IN_BIZ} AND paid_at >= date_trunc('day', $__timeFrom()::timestamptz, {TZ}) AND paid_at < date_trunc('day', now(), {TZ})
+   GROUP BY 1)
+SELECT g AS time, coalesce(s.y, 0) AS "Actual"
+  FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz, {TZ}), date_trunc('day', now(), {TZ}) - interval '1 day', interval '1 day') g
+  LEFT JOIN s ON s.day = g
+ ORDER BY 1""", "A"), format="time_series"),
+        dict(sql(f"""{model}
+SELECT day::timestamp AT TIME ZONE {TZ} AS time, trend AS "Trend forecast",
+       greatest(0, trend - 1.28 * sd) AS "Low", trend + 1.28 * sd AS "High", scenario AS "Your scenario"
+  FROM future ORDER BY 1""", "B"), format="time_series"),
+    ]
+    chart["description"] = ("Actual daily sales (bars), the trend forecast with its likely range (shaded: 8 days out of 10 should "
+                            "land inside it) and your scenario from the boxes at the top. The model learns from the last N days "
+                            "picked at the top, so a short history gives a rough forecast.")
+    chart["fieldConfig"]["overrides"] = [
+        col("Actual", color=fixed(BLUE), custom__drawStyle="bars", custom__fillOpacity=70),
+        col("Trend forecast", color=fixed(VIOLET), custom__lineWidth=2),
+        col("High", color=fixed(VIOLET), custom__lineWidth=0, custom__fillOpacity=15, custom__fillBelowTo="Low",
+            custom__hideFrom={"legend": True, "tooltip": False, "viz": False}),
+        col("Low", color=fixed(VIOLET), custom__lineWidth=0, custom__fillOpacity=0,
+            custom__hideFrom={"legend": True, "tooltip": False, "viz": False}),
+        col("Your scenario", color=fixed(ORANGE), custom__lineStyle={"fill": "dash", "dash": [8, 6]}),
+    ]
+    chart["fieldConfig"]["defaults"]["custom"]["fillOpacity"] = 0
+    chart["fieldConfig"]["defaults"]["custom"]["gradientMode"] = "none"
+    b.add(chart, 24, 11)
+
+    b.row("By business")
+    b.add(table("Forecast by business (trend)", [sql(f"""
+WITH biz AS (SELECT DISTINCT business FROM monitor.sales WHERE {IN_BIZ}),
+d AS (
+  SELECT z.business, (g::date - {TODAY}) AS x, coalesce(s.y, 0) AS y
+    FROM biz z CROSS JOIN generate_series({TODAY} - ${{lookback}}::int, {TODAY} - 1, interval '1 day') g
+    LEFT JOIN (SELECT business, {DAY}::date AS day, sum(amount) AS y FROM monitor.sales
+                WHERE {IN_BIZ} AND paid_at >= ({TODAY} - ${{lookback}}::int)::timestamp AT TIME ZONE {TZ}
+                  AND paid_at < {TODAY}::timestamp AT TIME ZONE {TZ} GROUP BY 1, 2) s
+           ON s.business = z.business AND s.day = g::date),
+fit AS (SELECT business, regr_intercept(y, x) AS a, regr_slope(y, x) AS b, sum(y) AS learned FROM d GROUP BY 1)
+SELECT business AS "Business", learned AS "Sales in learning window",
+       (SELECT sum(greatest(0, a + b * i)) FROM generate_series(0, 29) i) AS "Next 30 days",
+       (SELECT sum(greatest(0, a + b * i)) FROM generate_series(0, 89) i) AS "Next 90 days",
+       100.0 * b * 30 / nullif(a, 0) AS "Trend per month"
+  FROM fit ORDER BY 3 DESC""")], ds=WIFIDB, merge=False,
+                desc="Each business's own straight-line trend over the learning window, projected forward. Businesses with only a few days of sales get unreliable numbers.",
+                overrides=money_cols("Sales in learning window", "Next 30 days", "Next 90 days") + [growth_col("Trend per month")]), 24, 7)
+    return b
+
+
 # ---------------------------------------------------------------- Databases
 def databases():
     b = Board("srv-databases", "Databases")
@@ -914,20 +1419,98 @@ def databases():
     b.add(line("Rollbacks per second", [prom('sum by (database) (rate(pg_transactions_rolled_back_total{database!="postgres"}[$__rate_interval]))', "{{database}}")], "ops",
                desc="Failed or aborted transactions. A sudden rise usually means application errors."), 12, 8)
 
-    b.row("Backups (WiFi billing database, nightly at 02:00; the PC pulls a copy at 07:00)")
-    b.add(kpi("Last backup on server", 'time() - backup_last_timestamp_seconds{backup="radius_db", copy="server"}', "dtdurations",
-              th=thresholds((None, "text"), (26 * 3600, CRIT)), desc="Kept on the server for 14 days in /var/backups/radius_db."), 8, 4)
-    b.add(kpi("Last copy on this PC", 'time() - backup_last_timestamp_seconds{backup="radius_db", copy="pc"}', "dtdurations",
-              th=thresholds((None, "text"), (50 * 3600, WARN)), desc="Kept on the PC for 30 days in /mnt/storage/matthew/backups/contabo."), 8, 4)
-    b.add(kpi("Backup size", 'backup_last_size_bytes{backup="radius_db", copy="server"}', "bytes", decimals=1,
-              desc="Compressed size of the newest dump. A sudden drop means data may have been deleted."), 8, 4)
+    b.row("Redis (Synergy sessions, rate limits & Thewton Pay cache)")
+    b.add(table("Redis instances", [
+        prom("max by (redis) (redis_up)", instant=True, fmt="table", ref="A"),
+        prom("max by (redis) (redis_memory_bytes)", instant=True, fmt="table", ref="B"),
+        prom("max by (redis) (redis_clients)", instant=True, fmt="table", ref="C"),
+        prom("max by (redis) (redis_ops_per_sec)", instant=True, fmt="table", ref="D"),
+        prom("max by (redis) (redis_rdb_ok)", instant=True, fmt="table", ref="E")],
+        rename={"redis": "Redis", "Value #A": "Status", "Value #B": "Memory", "Value #C": "Clients",
+                "Value #D": "Ops/sec", "Value #E": "RDB Save"},
+        overrides=[col("Status", custom__cellOptions={"type": "color-text"}, mappings=up_down("● Up", "● Down")),
+                   col("Memory", unit="bytes", decimals=1),
+                   col("RDB Save", custom__cellOptions={"type": "color-text"}, mappings=up_down("● OK", "● Failed"))],
+        key="redis", sort=("Redis", False),
+        desc="Live health of Redis containers on Contabo (Synergy admin sessions/rate-limits/nonce store and Thewton Pay)."), 12, 7)
+    b.add(line("Redis memory & operations", [
+        prom("redis_memory_bytes", "{{redis}} memory", ref="A")],
+        "bytes", desc="Memory footprint of each Redis container over time."), 12, 7)
+
+    b.row("Backups — AirPairy (radius_db, 02:00) & Synergy (school_identity_db, 02:15); PC pulls at 07:00")
+    b.add(kpi("AirPairy backup (server)", 'time() - backup_last_timestamp_seconds{backup="radius_db", copy="server"}', "dtdurations",
+              th=thresholds((None, "text"), (26 * 3600, CRIT)), desc="Nightly at 02:00, kept 14 days in /var/backups/radius_db."), 4, 4)
+    b.add(kpi("AirPairy copy (this PC)", 'time() - backup_last_timestamp_seconds{backup="radius_db", copy="pc"}', "dtdurations",
+              th=thresholds((None, "text"), (50 * 3600, WARN)), desc="Pulled daily at 07:00, kept 30 days on this PC."), 4, 4)
+    b.add(kpi("AirPairy backup size", 'backup_last_size_bytes{backup="radius_db", copy="server"}', "bytes", decimals=1,
+              desc="Compressed dump size. A sudden drop (>50%) triggers BackupShrank."), 4, 4)
+    b.add(kpi("Synergy backup (server)", 'time() - backup_last_timestamp_seconds{backup="school_identity_db", copy="server"}', "dtdurations",
+              th=thresholds((None, "text"), (26 * 3600, CRIT)), desc="Nightly at 02:15, kept 14 days in /home/matthew/backups/school_identity_db."), 4, 4)
+    b.add(kpi("Synergy copy (this PC)", 'time() - backup_last_timestamp_seconds{backup="school_identity_db", copy="pc"}', "dtdurations",
+              th=thresholds((None, "text"), (50 * 3600, WARN)), desc="Pulled daily at 07:00, kept 30 days on this PC."), 4, 4)
+    b.add(kpi("Synergy backup size", 'backup_last_size_bytes{backup="school_identity_db", copy="server"}', "bytes", decimals=1,
+              desc="Compressed dump size of Synergy School Identity Postgres."), 4, 4)
     return b
 
 
 # ---------------------------------------------------------------- Websites
 def websites():
     b = Board("srv-websites", "Sites & Apps")
-    b.row("Apps on the server (found automatically from nginx, Docker and systemd; checked every 15s)")
+    b.row("Core Production Platforms — AirPairy & Synergy")
+    b.add(kpi("AirPairy Backend", 'max(app_up{app=~"wifi-backend-green|wifi-backend-blue", routed="live"}) or vector(0)',
+              th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Up", "● Down"),
+              desc="Active live Spring Boot slot serving AirPairy APIs.", links=link("API Traffic", "srv-api")), 5, 4)
+    b.add(kpi("AirPairy Frontend", 'max(app_up{app=~"wifi-frontend-green|wifi-frontend-blue", routed="live"}) or vector(0)',
+              th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Up", "● Down"),
+              desc="Active live Next.js slot serving app.airpairy.com.", links=link("API Traffic", "srv-api")), 5, 4)
+    b.add(kpi("AirPairy Worker", 'max(app_up{app="wifi-worker"}) or vector(0)',
+              th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Up", "● Down"),
+              desc="Dedicated background worker for voucher lifecycle, payment reconciliation, and router telemetry."), 4, 4)
+    b.add(kpi("Synergy Backend", 'max(app_up{app="school-identity-backend-1"}) or vector(0)',
+              th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Up", "● Down"),
+              desc="School WiFi Identity Spring Boot API container.", links=link("API Traffic", "srv-api")), 5, 4)
+    b.add(kpi("Synergy Frontend", 'max(app_up{app="school-identity-frontend-1"}) or vector(0)',
+              th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Up", "● Down"),
+              desc="School WiFi Identity Next.js admin & self-registration portal (schools.airpairy.com).", links=link("API Traffic", "srv-api")), 5, 4)
+
+    b.row("Nginx (Reverse Proxy, Traffic & Logs)")
+    b.add(kpi("Nginx service", 'max(systemd_unit_active{unit="nginx"}) or vector(0)',
+              th=thresholds((None, CRIT), (1, GOOD)), mappings=up_down("● Running", "● Down"),
+              desc="Whether the nginx systemd service is currently active on Contabo."), 4, 4)
+    b.add(kpi("Nginx restarts", 'max(systemd_unit_restarts_total{unit="nginx"}) or vector(0)',
+              th=thresholds((None, "text"), (1, WARN)), decimals=0,
+              desc="Number of times systemd automatically restarted nginx."), 4, 4)
+    b.add(kpi("Nginx requests / s", "sum(rate(nginx_requests_total[1m])) or vector(0)", "reqps", decimals=1, trend=True,
+              desc="Total incoming HTTP/HTTPS requests per second handled by nginx across all sites."), 4, 4)
+    b.add(kpi("Nginx bandwidth out", "rate(nginx_response_bytes_total[1m]) or vector(0)", "Bps", decimals=0, trend=True,
+              desc="Total response bytes per second served by nginx."), 4, 4)
+    b.add(kpi("Nginx 5xx (1h)", 'sum(increase(nginx_requests_total{status="5xx"}[1h])) or vector(0)',
+              th=OK_IF_ZERO, decimals=0,
+              desc="Total HTTP 500/502/503/504 responses returned by nginx in the last hour. Should be 0."), 4, 4)
+    b.add(kpi("Nginx error.log (1h)", 'sum(increase(nginx_error_log_lines_total{level=~"error|crit|alert|emerg"}[1h])) or vector(0)',
+              th=OK_IF_ZERO_WARN, decimals=0,
+              desc="Error/critical lines written to /var/log/nginx/error.log in the last hour (upstream timeouts, 502s, SSL issues)."), 4, 4)
+    b.add(ts("Nginx requests by HTTP status", [
+        prom("sum by (status) (rate(nginx_requests_total[$__rate_interval]))", "{{status}}")],
+        "reqps", bars=True, stack=True, overrides=HTTP_CLASS_COLORS,
+        legend_mode="table", legend_calcs=["lastNotNull", "mean", "max"],
+        desc="All nginx HTTP traffic grouped by status class (2xx OK, 3xx redirect, 4xx client error/scanner, 5xx backend failure)."), 12, 8)
+    b.add(ts("Nginx error.log by level", [
+        prom("sum by (level) (increase(nginx_error_log_lines_total[$__rate_interval]))", "{{level}}")],
+        bars=True, stack=True,
+        overrides=[col("crit", color=fixed(CRIT)), col("error", color=fixed(CRIT)),
+                   col("warn", color=fixed(WARN)), col("notice", color=fixed(BLUE))],
+        desc="Lines written to /var/log/nginx/error.log grouped by severity level."), 12, 8)
+    b.add(logs("Nginx error.log (live)", '{source="nginx_error"}',
+               desc="Live stream of /var/log/nginx/error.log (newest first). Shows upstream timeouts, refused connections, and config/SSL errors."), 12, 11)
+    ngx_err_access = logs(
+        "Nginx access.log — 4xx & 5xx (live)",
+        f'{{source="nginx_access", status=~"4xx|5xx"}} {NGINX_PARSE} | line_format `{{{{.code}}}}  {{{{.method}}}}  {{{{.host}}}}{{{{.path}}}}   {{{{if .rt}}}}{{{{.rt}}}}s{{{{end}}}}   from {{{{.ip}}}}`',
+        desc="Live 4xx and 5xx requests from /var/log/nginx/access.log (newest first).")
+    ngx_err_access["options"]["wrapLogMessage"] = False
+    b.add(ngx_err_access, 12, 11)
+
+    b.row("All apps on the server (found automatically from nginx, Docker and systemd; checked every 15s)")
     live_desc = "Live = apps that serve your websites (nginx sends visitors to them)."
     standby_desc = ("Standby/internal = apps visitors can't reach directly: the blue copies waiting for the next deploy, "
                     "and backends other apps call.")
@@ -1111,6 +1694,176 @@ def live():
     return b
 
 
+# ---------------------------------------------------------------- API Traffic (AirPairy & Synergy)
+def loki_kpi(title, expr, unit="none", th=NEUTRAL, decimals=0, desc="", links=None):
+    p = kpi(title, "", unit=unit, th=th, decimals=decimals, desc=desc, links=links)
+    p["datasource"] = LOKI
+    p["targets"] = [loki(expr, instant=True)]
+    return p
+
+
+def loki_metric_table(title, expr, rename, value_name="Requests", value_unit="none", decimals=0, th=BLUE_ONLY, desc="", sort_desc=True):
+    p = table(title, [loki(expr, instant=True)], ds=LOKI, merge=False, desc=desc,
+              overrides=[col(value_name, unit=value_unit, decimals=decimals,
+                             **({"custom__cellOptions": {"type": "color-text"}, "thresholds": th} if th != BLUE_ONLY else {}))])
+    p["transformations"] = [
+        {"id": "labelsToFields", "options": {"mode": "columns"}},
+        {"id": "merge", "options": {}},
+        {"id": "organize", "options": {"excludeByName": {"Time": True, "server": True, "source": True},
+                                       "renameByName": {**rename, "Value": value_name, "Value #A": value_name}}},
+        {"id": "sortBy", "options": {"sort": [{"field": value_name, "desc": sort_desc}]}}]
+    return p
+
+
+def api_traffic():
+    b = Board("srv-api", "API Traffic", refresh="15s", time_from="now-6h")
+    b.vars += [
+        {"type": "custom", "name": "app_host", "label": "Application", "includeAll": False, "multi": False,
+         "query": ("All (AirPairy + Synergy) : (app|schools)\\.airpairy\\.com,"
+                   "AirPairy (app.airpairy.com) : app\\.airpairy\\.com,"
+                   "Synergy (schools.airpairy.com) : schools\\.airpairy\\.com"),
+         "options": [
+             {"text": "All (AirPairy + Synergy)", "value": "(app|schools)\\.airpairy\\.com", "selected": True},
+             {"text": "AirPairy (app.airpairy.com)", "value": "app\\.airpairy\\.com", "selected": False},
+             {"text": "Synergy (schools.airpairy.com)", "value": "schools\\.airpairy\\.com", "selected": False}],
+         "current": {"text": "All (AirPairy + Synergy)", "value": "(app|schools)\\.airpairy\\.com"}},
+        {"type": "custom", "name": "traffic_filter", "label": "Traffic Type", "includeAll": False, "multi": False,
+         "query": ("All API traffic : __none__,"
+                   "Users, Portal & Payments only (hide router/WinBox polls) : /api/(router|internal/winbox)/"),
+         "options": [
+             {"text": "All API traffic", "value": "__none__", "selected": True},
+             {"text": "Users, Portal & Payments only (hide router/WinBox polls)", "value": "/api/(router|internal/winbox)/", "selected": False}],
+         "current": {"text": "All API traffic", "value": "__none__"}},
+        {"type": "custom", "name": "status", "label": "HTTP Status", "includeAll": True, "multi": True, "allValue": ".+",
+         "query": "2xx,3xx,4xx,5xx", "current": {"text": "All", "value": "$__all"}},
+    ]
+
+    all_api = '{source="nginx_access"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com`'
+    scoped = '{source="nginx_access", status=~"$status"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter`'
+
+    b.row("AirPairy & Synergy · API Summary (selected time window)")
+    b.add(loki_kpi("AirPairy API calls",
+                   f'sum(count_over_time({all_api} |~ `host=app\\.` [$__range])) or vector(0)', "locale",
+                   desc="Total /api/* requests served by AirPairy (app.airpairy.com) during the selected time window."), 4, 4)
+    b.add(loki_kpi("Synergy API calls",
+                   f'sum(count_over_time({all_api} |~ `host=schools\\.` [$__range])) or vector(0)', "locale",
+                   desc="Total /api/* requests served by Synergy School Identity (schools.airpairy.com) during the selected time window."), 4, 4)
+    b.add(loki_kpi("Live API rate (1m)",
+                   f'sum(rate({scoped} [1m])) or vector(0)', "reqps", decimals=2,
+                   desc="Current API requests per second over the last 1 minute (respects the Application and Traffic Type filters above)."), 4, 4)
+    b.add(loki_kpi("True API p95 latency",
+                   f'quantile_over_time(0.95, {scoped} != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__range]) by (server) or vector(0)',
+                   "s", th=thresholds((None, GOOD), (1, WARN), (3, CRIT)), decimals=3,
+                   desc="95% of real API calls finished within this time. Excludes MikroTik management.rsc (?wait=8) long-poll holds so true user speed is shown."), 4, 4)
+    b.add(loki_kpi("Client errors (4xx)",
+                   'sum(count_over_time({source="nginx_access", status="4xx"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` [$__range])) or vector(0)',
+                   "locale", th=thresholds((None, "text"), (50, WARN)),
+                   desc="400/401/403/404/429/499 responses: invalid input, expired session tokens, wrong PIN attempts, rate-limited requests, or a mobile user closing the tab early (499)."), 4, 4)
+    b.add(loki_kpi("Server errors (5xx)",
+                   'sum(count_over_time({source="nginx_access", status="5xx"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` [$__range])) or vector(0)',
+                   "locale", th=OK_IF_ZERO,
+                   desc="500/502/503/504 responses: unhandled backend crashes or upstream timeouts. Should always be 0 (green); check Sentry if red."), 4, 4)
+
+    b.row("Request Volume & HTTP Outcomes Over Time")
+    b.add(ts("API Request Rate by Application & Purpose", [
+        loki(f'sum(rate({all_api} |~ `host=app\\.` != `/api/router/` != `/api/internal/winbox/` [$__auto])) or vector(0)',
+             ref="A", legend="AirPairy · Portal, Payments & Dashboard"),
+        loki(f'sum(rate({all_api} |~ `host=app\\.` |= `/api/router/` [$__auto])) or vector(0)',
+             ref="B", legend="AirPairy · MikroTik Router Sync"),
+        loki(f'sum(rate({all_api} |~ `host=app\\.` |= `/api/internal/winbox/` [$__auto])) or vector(0)',
+             ref="C", legend="AirPairy · WinBox Relay Checks"),
+        loki(f'sum(rate({all_api} |~ `host=schools\\.` [$__auto])) or vector(0)',
+             ref="D", legend="Synergy · School Identity & Registration")],
+        "reqps", fill=14,
+        legend_mode="table", legend_calcs=["lastNotNull", "mean", "max"],
+        overrides=[
+            col("AirPairy · Portal, Payments & Dashboard", color=fixed(BLUE)),
+            col("AirPairy · MikroTik Router Sync", color=fixed(AQUA), custom__fillOpacity=6),
+            col("AirPairy · WinBox Relay Checks", color=fixed(MUTED), custom__fillOpacity=0),
+            col("Synergy · School Identity & Registration", color=fixed(VIOLET))],
+        desc=("Separates real human & mobile-money API calls from automated background polling:\n"
+              "• AirPairy Portal, Payments & Dashboard — hotspot voucher/checkout calls, MarzPay webhooks, and tenant/superadmin actions.\n"
+              "• AirPairy MikroTik Router Sync — routers fetching management.rsc / config.rsc and reporting active hosts.\n"
+              "• AirPairy WinBox Relay Checks — internal health checks for remote router WinBox tunnels.\n"
+              "• Synergy School Identity — IT admin operations (/api/admin/*) and student/visitor self-registration (/api/public/registration/*).")), 14, 9)
+
+    b.add(ts("API Responses by HTTP Status Class", [
+        loki(f'sum by (status) (rate({scoped} [$__auto]))', legend="{{status}}")],
+        "reqps", bars=True, stack=True, overrides=HTTP_CLASS_COLORS,
+        legend_mode="table", legend_calcs=["mean", "max"],
+        desc=("How the server answered API requests (follows the filters at the top):\n"
+              "• 2xx (Green) — Succeeded normally.\n"
+              "• 3xx (Blue) — Redirect or not-modified cache hit.\n"
+              "• 4xx (Amber) — Client error (wrong password/PIN, expired JWT, validation error, or 499 client disconnect).\n"
+              "• 5xx (Red) — Server failure or upstream timeout during a deploy or bug.")), 10, 9)
+
+    b.row("API Latency & Direct Backend Health")
+    b.add(line("User-Facing API Latency (p50 typical vs p95 tail)", [
+        loki(f'quantile_over_time(0.50, {all_api} |~ `host=app\\.` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)',
+             ref="A", legend="AirPairy · p50 (typical)"),
+        loki(f'quantile_over_time(0.95, {all_api} |~ `host=app\\.` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)',
+             ref="B", legend="AirPairy · p95 (slowest 5%)"),
+        loki(f'quantile_over_time(0.50, {all_api} |~ `host=schools\\.` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)',
+             ref="C", legend="Synergy · p50 (typical)"),
+        loki(f'quantile_over_time(0.95, {all_api} |~ `host=schools\\.` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)',
+             ref="D", legend="Synergy · p95 (slowest 5%)")],
+        "s", th=thresholds((None, BLUE), (1, WARN), (3, CRIT)),
+        legend_mode="table", legend_calcs=["lastNotNull", "mean", "max"],
+        overrides=[
+            col("AirPairy · p50 (typical)", color=fixed(AQUA)),
+            col("AirPairy · p95 (slowest 5%)", color=fixed(BLUE)),
+            col("Synergy · p50 (typical)", color=fixed(ORANGE)),
+            col("Synergy · p95 (slowest 5%)", color=fixed(VIOLET))],
+        desc=("End-to-end Nginx response time (rt=) for real API requests:\n"
+              "• p50 (median) = what a typical user experiences.\n"
+              "• p95 = 19 out of 20 requests finish faster than this; catches slow SQL queries or payment provider delays.\n"
+              "• Excludes MikroTik management.rsc (?wait=8) long-poll holds.")), 12, 8)
+
+    b.add(line("Direct Backend Probe Speed (local loopback every 15s)", [
+        prom('max by (app) (app_response_seconds{app=~"wifi-backend-green|wifi-backend-blue|wifi-frontend-green|school-identity-backend-1|school-identity-frontend-1"} and on (app) app_up == 1)',
+             "{{app}}")],
+        "s", th=thresholds((None, BLUE), (0.5, WARN), (2, CRIT)),
+        legend_mode="table", legend_calcs=["lastNotNull", "mean", "max"],
+        desc=("Raw response time measured directly against each running Spring Boot / Next.js port on 127.0.0.1 every 15s.\n"
+              "If User-Facing API Latency spikes while Direct Backend Probe stays flat (<50ms), the delay is in an external API "
+              "(e.g. MarzPay/Brevo) or slow client upload rather than JVM/CPU overload.")), 12, 8)
+
+    b.row("Endpoint Leaderboard — Busiest, Slowest & Failing Routes")
+    route_parse = '| regexp `"(?P<method>\\S+) (?P<route>/api/[^? "]+)[^"]*" (?P<code>\\d{3}).*host=(?P<host>\\S+) rt=(?P<rt>[0-9.]+)` | host != ``'
+    b.add(loki_metric_table(
+        "Busiest API Endpoints",
+        f'topk(15, sum by (host, method, route) (count_over_time({scoped} {route_parse} [$__range])))',
+        {"host": "Site", "method": "Method", "route": "Endpoint"},
+        value_name="Requests", value_unit="locale",
+        desc="Top 15 /api/* routes by request count in the selected time range (long tokens in paths are automatically masked)."), 8, 10)
+
+    b.add(loki_metric_table(
+        "Slowest API Endpoints (p95)",
+        f'topk(15, quantile_over_time(0.95, {scoped} != `management.rsc` {route_parse} | unwrap rt [$__range]) by (host, method, route))',
+        {"host": "Site", "method": "Method", "route": "Endpoint"},
+        value_name="p95 Latency", value_unit="s", decimals=3,
+        th=thresholds((None, "text"), (1, WARN), (3, CRIT)),
+        desc="Top 15 slowest /api/* endpoints by 95th-percentile latency (excludes management.rsc 8s router long-polls)."), 8, 10)
+
+    b.add(loki_metric_table(
+        "Failed API Endpoints (4xx & 5xx)",
+        'topk(15, sum by (host, code, method, route) (count_over_time({source="nginx_access", status=~"4xx|5xx"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` '
+        f'{route_parse} [$__range])))',
+        {"host": "Site", "code": "HTTP", "method": "Method", "route": "Endpoint"},
+        value_name="Failures", value_unit="locale",
+        th=thresholds((None, WARN), (20, CRIT)),
+        desc="Endpoints returning 4xx or 5xx in the selected time window (401/403 auth rejections, 404 bad URLs, 499 client disconnects, or 500 server bugs)."), 8, 10)
+
+    b.row("Live API Request Stream (newest first)")
+    api_logs = logs(
+        "Live /api/* Requests",
+        f'{scoped} {NGINX_PARSE} | line_format `{{{{.code}}}}  {{{{.method}}}}  {{{{.host}}}}{{{{.path}}}}   {{{{if .rt}}}}{{{{.rt}}}}s{{{{end}}}}   from {{{{.ip}}}}   {{{{.ua}}}}`',
+        desc="Every /api/* call matching the Application, Traffic Type, and HTTP Status filters at the top. Click any line to inspect full metadata.")
+    api_logs["options"]["wrapLogMessage"] = False
+    b.add(api_logs, 24, 13)
+    return b
+
+
 # ---------------------------------------------------------------- Log explorer
 def logs_board():
     b = Board("srv-logs", "Log Explorer")
@@ -1134,9 +1887,9 @@ DRILLS = {
     ("srv-overview", "Server"): ("srv-host", None),
     ("srv-overview", "Revenue today (UGX)"): ("srv-business", "Revenue by router (today, UGX)"),
     ("srv-overview", "WiFi users online"): ("srv-radius", "Top users by data (open sessions)"),
-    ("srv-overview", "Sites & apps down"): ("srv-websites", "Sites"),
+    ("srv-overview", "Core apps (AirPairy + Synergy)"): ("srv-websites", "Apps"),
     ("srv-overview", "Active alerts"): ("srv-overview", "Active alerts"),
-    ("srv-overview", "Security updates"): ("srv-host", "Pending updates"),
+    ("srv-overview", "Server uptime"): ("srv-host", None),
     ("srv-host", "Pending updates"): ("srv-host", "Pending updates"),
     ("srv-host", "Security updates"): ("srv-host", "Pending updates"),
     ("srv-host", "Free on /"): ("srv-host", "Filesystem usage"),
@@ -1182,7 +1935,11 @@ EMPTY_TEXT = {
     ("srv-security", "Failed SSH logins"): "✓ No failed SSH logins",
     ("srv-security", "Top failed-SSH IPs (24h)"): "✓ No failed SSH logins",
     ("srv-websites", "App errors in logs"): "✓ No errors logged",
+    ("srv-websites", "Nginx error.log by level"): "✓ No nginx error.log entries",
     ("srv-payments", "Provider problems"): "✓ No payment provider problems",
+    ("srv-api", "Failed API Endpoints (4xx & 5xx)"): "✓ No 4xx/5xx API failures in this window",
+    ("srv-api", "Slowest API Endpoints (p95)"): "No timed API calls in this window",
+    ("srv-api", "Busiest API Endpoints"): "No API calls in this window",
 }
 
 
@@ -1212,12 +1969,18 @@ def add_drilldowns(boards):
 if __name__ == "__main__":
     out = Path(__file__).parent / "dashboards"
     out.mkdir(exist_ok=True)
+    # Remove old flat JSONs and stale folder JSONs before regenerating
+    for old in out.rglob("*.json"):
+        old.unlink()
     built = [(name, fn().json()) for name, fn in [
-        ("overview", overview), ("host", host), ("containers", containers), ("radius", radius), ("security", security),
+        ("overview", overview), ("api", api_traffic), ("host", host), ("containers", containers), ("radius", radius), ("security", security),
         ("logs", logs_board), ("business", business), ("databases", databases), ("websites", websites),
-        ("live", live), ("payments", payments)]]
+        ("live", live), ("payments", payments), ("finance", finance), ("forecast", forecast)]]
     add_drilldowns([d for _, d in built])
     add_empty_text([d for _, d in built])
     for name, d in built:
-        (out / f"{name}.json").write_text(json.dumps(d, indent=1))
-        print("wrote", name)
+        folder, _ = CATEGORY_FOR.get(d["uid"], ("01 · Operations & Infrastructure", "cat-infra"))
+        dest = out / folder
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / f"{name}.json").write_text(json.dumps(d, indent=1))
+        print("wrote", f"{folder}/{name}.json")

@@ -1,8 +1,8 @@
 {
  "uid": "srv-host",
- "title": "Server Details",
+ "title": "Server Health & Processes",
  "tags": [
-  "server-monitor"
+  "cat-infra"
  ],
  "schemaVersion": 41,
  "time": {
@@ -16,12 +16,56 @@
  "fiscalYearStartMonth": 0,
  "links": [
   {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
    "type": "dashboards",
    "tags": [
-    "server-monitor"
+    "cat-infra"
    ],
-   "asDropdown": false,
-   "title": "Dashboards",
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
    "includeVars": true,
    "keepTime": true
   }
@@ -57,12 +101,179 @@
  "panels": [
   {
    "type": "row",
-   "title": "Services",
+   "title": "Top Processes & JVMs (Systemd + Containers)",
    "id": 1,
    "collapsed": false,
    "gridPos": {
     "x": 0,
     "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "bargauge",
+   "title": "Top processes & JVMs by RAM",
+   "description": "Live resident memory (RSS) across both systemd services (AirPairy JVMs, Postgres, Docker) and containers. Shows immediately what is eating server RAM.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sort_desc(node_top_process_memory_bytes{server=\"$server\"})",
+     "legendFormat": "{{process}}",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 600000000,
+        "color": "#fab219"
+       },
+       {
+        "value": 1000000000,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "showUnfilled": true,
+    "valueMode": "color",
+    "namePlacement": "left",
+    "sizing": "manual",
+    "minVizHeight": 16,
+    "maxVizHeight": 28,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 14
+    },
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 12,
+    "h": 9
+   }
+  },
+  {
+   "type": "bargauge",
+   "title": "Top processes & JVMs by CPU",
+   "description": "Current CPU % per process group (100% = 1 full core; Contabo has 6 cores).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sort_desc(node_top_process_cpu_percent{server=\"$server\"})",
+     "legendFormat": "{{process}}",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 50,
+        "color": "#fab219"
+       },
+       {
+        "value": 100,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "showUnfilled": true,
+    "valueMode": "color",
+    "namePlacement": "left",
+    "sizing": "manual",
+    "minVizHeight": 16,
+    "maxVizHeight": 28,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 14
+    },
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 12,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Services",
+   "id": 4,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 10,
     "w": 24,
     "h": 1
    },
@@ -82,7 +293,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "max by (unit) (systemd_unit_active{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|caa-recruitment|postgresql@18-main\"})",
+     "expr": "max by (unit) (systemd_unit_active{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|postgresql@18-main\"})",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -94,7 +305,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "avg by (unit) (avg_over_time(systemd_unit_active{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|caa-recruitment|postgresql@18-main\"}[$__range])) * 100",
+     "expr": "avg by (unit) (avg_over_time(systemd_unit_active{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|postgresql@18-main\"}[$__range])) * 100",
      "legendFormat": "",
      "refId": "B",
      "instant": true,
@@ -106,7 +317,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "max by (unit) (ceil(changes(systemd_unit_active{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|caa-recruitment|postgresql@18-main\"}[$__range]) / 2))",
+     "expr": "max by (unit) (ceil(changes(systemd_unit_active{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|postgresql@18-main\"}[$__range]) / 2))",
      "legendFormat": "",
      "refId": "C",
      "instant": true,
@@ -118,7 +329,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "max by (unit) (systemd_unit_restarts_total{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|caa-recruitment|postgresql@18-main\"}) and on(unit) systemd_unit_active{server=\"$server\"}",
+     "expr": "max by (unit) (systemd_unit_restarts_total{server=\"$server\", unit=~\"freeradius|nginx|postgresql@16-main|docker|fail2ban|ssh|tailscaled|cloudflared|wifi-worker|wifi-backend-blue|wifi-backend-green|wifi-frontend-blue|wifi-frontend-green|airpairy-winbox-relay|cron|rsyslog|postgresql@18-main\"}) and on(unit) systemd_unit_active{server=\"$server\"}",
      "legendFormat": "",
      "refId": "D",
      "instant": true,
@@ -350,10 +561,10 @@
      "show": false
     }
    },
-   "id": 2,
+   "id": 5,
    "gridPos": {
     "x": 0,
-    "y": 1,
+    "y": 11,
     "w": 24,
     "h": 17
    }
@@ -361,11 +572,11 @@
   {
    "type": "row",
    "title": "CPU & load",
-   "id": 3,
+   "id": 6,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 18,
+    "y": 28,
     "w": 24,
     "h": 1
    },
@@ -431,10 +642,10 @@
      "sort": "desc"
     }
    },
-   "id": 4,
+   "id": 7,
    "gridPos": {
     "x": 0,
-    "y": 19,
+    "y": 29,
     "w": 12,
     "h": 8
    }
@@ -511,10 +722,10 @@
      "sort": "desc"
     }
    },
-   "id": 5,
+   "id": 8,
    "gridPos": {
     "x": 12,
-    "y": 19,
+    "y": 29,
     "w": 12,
     "h": 8
    }
@@ -522,11 +733,11 @@
   {
    "type": "row",
    "title": "Memory & disk",
-   "id": 6,
+   "id": 9,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 27,
+    "y": 37,
     "w": 24,
     "h": 1
    },
@@ -609,10 +820,10 @@
      "sort": "desc"
     }
    },
-   "id": 7,
+   "id": 10,
    "gridPos": {
     "x": 0,
-    "y": 28,
+    "y": 38,
     "w": 12,
     "h": 8
    }
@@ -685,10 +896,10 @@
      "sort": "desc"
     }
    },
-   "id": 8,
+   "id": 11,
    "gridPos": {
     "x": 12,
-    "y": 28,
+    "y": 38,
     "w": 12,
     "h": 8
    }
@@ -763,10 +974,10 @@
      "values": false
     }
    },
-   "id": 9,
+   "id": 12,
    "gridPos": {
     "x": 0,
-    "y": 36,
+    "y": 46,
     "w": 10,
     "h": 6
    }
@@ -811,7 +1022,7 @@
      "links": [
       {
        "title": "Show filesystem usage",
-       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-9"
+       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-12"
       }
      ]
     },
@@ -833,17 +1044,17 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 10,
+   "id": 13,
    "gridPos": {
     "x": 10,
-    "y": 36,
+    "y": 46,
     "w": 7,
     "h": 6
    },
    "links": [
     {
      "title": "Show filesystem usage",
-     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-9"
+     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-12"
     }
    ]
   },
@@ -910,10 +1121,10 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 11,
+   "id": 14,
    "gridPos": {
     "x": 17,
-    "y": 36,
+    "y": 46,
     "w": 7,
     "h": 6
    }
@@ -921,11 +1132,11 @@
   {
    "type": "row",
    "title": "Network",
-   "id": 12,
+   "id": 15,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 42,
+    "y": 52,
     "w": 24,
     "h": 1
    },
@@ -990,10 +1201,10 @@
      "sort": "desc"
     }
    },
-   "id": 13,
+   "id": 16,
    "gridPos": {
     "x": 0,
-    "y": 43,
+    "y": 53,
     "w": 12,
     "h": 8
    }
@@ -1057,10 +1268,10 @@
      "sort": "desc"
     }
    },
-   "id": 14,
+   "id": 17,
    "gridPos": {
     "x": 12,
-    "y": 43,
+    "y": 53,
     "w": 12,
     "h": 8
    }
@@ -1124,10 +1335,10 @@
      "sort": "desc"
     }
    },
-   "id": 15,
+   "id": 18,
    "gridPos": {
     "x": 0,
-    "y": 51,
+    "y": 61,
     "w": 12,
     "h": 8
    }
@@ -1209,10 +1420,10 @@
      "sort": "desc"
     }
    },
-   "id": 16,
+   "id": 19,
    "gridPos": {
     "x": 12,
-    "y": 51,
+    "y": 61,
     "w": 12,
     "h": 8
    }
@@ -1220,11 +1431,11 @@
   {
    "type": "row",
    "title": "Maintenance",
-   "id": 17,
+   "id": 20,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 59,
+    "y": 69,
     "w": 24,
     "h": 1
    },
@@ -1274,7 +1485,7 @@
      "links": [
       {
        "title": "Show pending updates",
-       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-26"
       }
      ]
     },
@@ -1296,17 +1507,17 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 18,
+   "id": 21,
    "gridPos": {
     "x": 0,
-    "y": 60,
+    "y": 70,
     "w": 4,
     "h": 4
    },
    "links": [
     {
      "title": "Show pending updates",
-     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-26"
     }
    ]
   },
@@ -1354,7 +1565,7 @@
      "links": [
       {
        "title": "Show pending updates",
-       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-26"
       }
      ]
     },
@@ -1376,17 +1587,17 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 19,
+   "id": 22,
    "gridPos": {
     "x": 4,
-    "y": 60,
+    "y": 70,
     "w": 4,
     "h": 4
    },
    "links": [
     {
      "title": "Show pending updates",
-     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-26"
     }
    ]
   },
@@ -1462,10 +1673,10 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 20,
+   "id": 23,
    "gridPos": {
     "x": 8,
-    "y": 60,
+    "y": 70,
     "w": 4,
     "h": 4
    }
@@ -1527,10 +1738,10 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 21,
+   "id": 24,
    "gridPos": {
     "x": 12,
-    "y": 60,
+    "y": 70,
     "w": 4,
     "h": 4
    }
@@ -1591,10 +1802,10 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 22,
+   "id": 25,
    "gridPos": {
     "x": 16,
-    "y": 60,
+    "y": 70,
     "w": 4,
     "h": 4
    }
@@ -1691,7 +1902,7 @@
      "links": [
       {
        "title": "Show pending updates",
-       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-26"
       }
      ]
     },
@@ -1737,17 +1948,17 @@
      "show": false
     }
    },
-   "id": 23,
+   "id": 26,
    "gridPos": {
     "x": 0,
-    "y": 64,
+    "y": 74,
     "w": 24,
     "h": 10
    },
    "links": [
     {
      "title": "Show pending updates",
-     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-26"
     }
    ]
   },
@@ -1812,10 +2023,10 @@
     "wideLayout": true,
     "showPercentChange": false
    },
-   "id": 24,
+   "id": 27,
    "gridPos": {
     "x": 0,
-    "y": 74,
+    "y": 84,
     "w": 4,
     "h": 4
    }
@@ -1889,10 +2100,10 @@
      "values": false
     }
    },
-   "id": 25,
+   "id": 28,
    "gridPos": {
     "x": 4,
-    "y": 74,
+    "y": 84,
     "w": 12,
     "h": 9
    }
@@ -1982,10 +2193,10 @@
      "show": false
     }
    },
-   "id": 26,
+   "id": 29,
    "gridPos": {
     "x": 0,
-    "y": 83,
+    "y": 93,
     "w": 12,
     "h": 9
    }

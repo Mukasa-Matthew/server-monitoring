@@ -1,0 +1,3593 @@
+{
+ "uid": "srv-finance",
+ "title": "Hotspot Finances",
+ "tags": [
+  "cat-business"
+ ],
+ "schemaVersion": 41,
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "timezone": "Africa/Kampala",
+ "graphTooltip": 1,
+ "editable": true,
+ "fiscalYearStartMonth": 0,
+ "links": [
+  {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-infra"
+   ],
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "server",
+    "label": "Server",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prom"
+    },
+    "query": {
+     "query": "label_values(radius_online_users, server)",
+     "refId": "server"
+    },
+    "refresh": 1,
+    "current": {
+     "text": "contabo",
+     "value": "contabo"
+    },
+    "sort": 1,
+    "includeAll": false,
+    "multi": false
+   },
+   {
+    "type": "query",
+    "name": "business",
+    "label": "Business",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "wifidb"
+    },
+    "query": "SELECT DISTINCT business FROM monitor.sales ORDER BY 1",
+    "definition": "SELECT DISTINCT business FROM monitor.sales ORDER BY 1",
+    "refresh": 1,
+    "includeAll": true,
+    "multi": true,
+    "sort": 1,
+    "current": {
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    }
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "Selected period (the % compares with the same length of time just before)",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Gross sales",
+   "description": "Everything customers paid for WiFi in the period (successful payments). The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (coalesce(sum(amount), 0)) AS \"Gross sales\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (coalesce(sum(amount), 0)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Net to businesses",
+   "description": "What the businesses keep after gateway and platform fees. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (coalesce(sum(net_amount), 0)) AS \"Net to businesses\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (coalesce(sum(net_amount), 0)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Fees",
+   "description": "Payment gateway fees plus platform fees taken from the sales. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (coalesce(sum(gateway_fee), 0)) AS \"Fees\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (coalesce(sum(gateway_fee), 0)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "inverted"
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Fees % of sales",
+   "description": "Share of every shilling that goes to fees. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (100.0 * sum(gateway_fee) / nullif(sum(amount), 0)) AS \"Fees % of sales\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (100.0 * sum(gateway_fee) / nullif(sum(amount), 0)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "inverted"
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Number of sales",
+   "description": "The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (count(*)) AS \"Number of sales\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (count(*)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Average sale",
+   "description": "Average amount per successful payment. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (avg(amount)) AS \"Average sale\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (avg(amount)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Paying customers",
+   "description": "Different customers (phone or device) who paid at least once in the period. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (count(DISTINCT customer_no)) AS \"Paying customers\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (count(DISTINCT customer_no)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "New customers",
+   "description": "Customers whose first ever purchase was in the period. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (count(*) FILTER (WHERE first_purchase)) AS \"New customers\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (count(*) FILTER (WHERE first_purchase)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 4,
+    "y": 5,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Sales from returning customers",
+   "description": "Share of sales made by customers who had bought before. Higher means customers come back. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (100.0 * count(*) FILTER (WHERE NOT first_purchase) / nullif(count(*), 0)) AS \"Sales from returning customers\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (100.0 * count(*) FILTER (WHERE NOT first_purchase) / nullif(count(*), 0)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 8,
+    "y": 5,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Revenue per customer",
+   "description": "Gross sales divided by paying customers in the period. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (sum(amount) / nullif(count(DISTINCT customer_no), 0)) AS \"Revenue per customer\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (sum(amount) / nullif(count(DISTINCT customer_no), 0)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 11,
+   "gridPos": {
+    "x": 12,
+    "y": 5,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Sales per day",
+   "description": "Average gross sales per day in the period. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (sum(amount) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400)) AS \"Sales per day\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (sum(amount) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 12,
+   "gridPos": {
+    "x": 16,
+    "y": 5,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Revenue per router per day",
+   "description": "Average daily sales of one router that made at least one sale in the period. The % compares with the same length of time just before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT $__timeFrom()::timestamptz AS time, (sum(amount) / nullif(count(DISTINCT router), 0) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400)) AS \"Revenue per router per day\" FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business)\nUNION ALL\nSELECT $__timeTo()::timestamptz, (sum(amount) / nullif(count(DISTINCT router), 0) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400)) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business)\nORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": true,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    },
+    "percentChangeColorMode": "standard"
+   },
+   "id": 13,
+   "gridPos": {
+    "x": 20,
+    "y": 5,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "row",
+   "title": "This month (calendar month, whatever the time picker says)",
+   "id": 14,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Sales so far this month",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE paid_at >= date_trunc('month', now(), 'Africa/Kampala') AND business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 15,
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Same point last month",
+   "description": "Sales from the 1st of last month up to the same day and hour.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE paid_at >= date_trunc('month', now(), 'Africa/Kampala') - interval '1 month' AND paid_at < now() - interval '1 month' AND business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 16,
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Projected month end",
+   "description": "If the rest of the month sells at the same daily pace as so far.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(amount), 0) / greatest((extract(epoch FROM now() - date_trunc('month', now(), 'Africa/Kampala')) / 86400), 0.5) * extract(day FROM (date_trunc('month', now(), 'Africa/Kampala') + interval '1 month' - interval '1 day') AT TIME ZONE 'Africa/Kampala') FROM monitor.sales WHERE paid_at >= date_trunc('month', now(), 'Africa/Kampala') AND business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 17,
+   "gridPos": {
+    "x": 5,
+    "y": 10,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Monthly target",
+   "description": "Sum of the monthly sales targets the businesses set in the billing app.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT (SELECT nullif(sum(monthly_target), 0) FROM monitor.businesses WHERE business IN ($business))",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2,
+     "noValue": "Not set in the billing app"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 18,
+   "gridPos": {
+    "x": 5,
+    "y": 14,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "gauge",
+   "title": "Projected vs target",
+   "description": "Projected month-end sales as a % of the monthly target.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT 100.0 * coalesce(sum(amount), 0) / greatest((extract(epoch FROM now() - date_trunc('month', now(), 'Africa/Kampala')) / 86400), 0.5) * extract(day FROM (date_trunc('month', now(), 'Africa/Kampala') + interval '1 month' - interval '1 day') AT TIME ZONE 'Africa/Kampala') / (SELECT nullif(sum(monthly_target), 0) FROM monitor.businesses WHERE business IN ($business)) FROM monitor.sales WHERE paid_at >= date_trunc('month', now(), 'Africa/Kampala') AND business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 150,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 80,
+        "color": "#fab219"
+       },
+       {
+        "value": 100,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "No target set"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "showThresholdMarkers": true,
+    "showThresholdLabels": false,
+    "orientation": "auto",
+    "sizing": "auto",
+    "minVizHeight": 75,
+    "minVizWidth": 75
+   },
+   "id": 19,
+   "gridPos": {
+    "x": 10,
+    "y": 10,
+    "w": 4,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "This month vs last month (running total)",
+   "description": "Running total of sales day by day: are we ahead of or behind last month?",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "WITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala') AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= date_trunc('month', now(), 'Africa/Kampala') - interval '1 month' GROUP BY 1)\nSELECT d AS time,\n       CASE WHEN d <= now() THEN (SELECT coalesce(sum(y), 0) FROM s\n                                   WHERE day >= date_trunc('month', now(), 'Africa/Kampala') AND day <= d) END AS \"This month\",\n       (SELECT coalesce(sum(y), 0) FROM s\n         WHERE day < date_trunc('month', now(), 'Africa/Kampala') AND day <= d - interval '1 month') AS \"Last month\"\n  FROM generate_series(date_trunc('month', now(), 'Africa/Kampala'), date_trunc('month', now(), 'Africa/Kampala') + interval '1 month' - interval '1 day', interval '1 day') d\n ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "stepAfter",
+      "spanNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "This month"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Last month"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#898781"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "now/M",
+   "hideTimeOverride": true,
+   "id": 20,
+   "gridPos": {
+    "x": 14,
+    "y": 10,
+    "w": 10,
+    "h": 8
+   }
+  },
+  {
+   "type": "row",
+   "title": "Trends",
+   "id": 21,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Daily sales: net and fees",
+   "description": "Each bar is one day's gross sales, split into what the businesses keep and the fees.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT date_trunc('day', paid_at, 'Africa/Kampala') AS time, sum(net_amount) AS \"Net to businesses\", sum(gateway_fee) AS \"Fees\"\n  FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Net to businesses"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fees"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "sum",
+      "mean"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 22,
+   "gridPos": {
+    "x": 0,
+    "y": 19,
+    "w": 16,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "7-day average sales",
+   "description": "Smooths out busy and quiet days to show the real direction of sales.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "WITH s AS (\n  SELECT date_trunc('day', paid_at, 'Africa/Kampala') AS day, sum(amount) AS y FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= date_trunc('day', $__timeFrom()::timestamptz, 'Africa/Kampala') - interval '6 days'\n     AND paid_at <= $__timeTo() GROUP BY 1),\nd AS (\n  SELECT g AS day, coalesce(s.y, 0) AS gross\n    FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz, 'Africa/Kampala') - interval '6 days',\n                         date_trunc('day', $__timeTo()::timestamptz, 'Africa/Kampala'), interval '1 day') g LEFT JOIN s ON s.day = g)\nSELECT day AS time, avg(gross) OVER (ORDER BY day ROWS 6 PRECEDING) AS \"7-day average\"\n  FROM d ORDER BY 1 OFFSET 6",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day average"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 23,
+   "gridPos": {
+    "x": 16,
+    "y": 19,
+    "w": 8,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Weekly sales",
+   "description": "Weeks start on Monday. The first and last week may be partly outside the time range.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT date_trunc('week', paid_at, 'Africa/Kampala') AS time, sum(amount) AS \"Gross sales\"\n  FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gross sales"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 24,
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 8,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Week-on-week growth",
+   "description": "How much each full week's sales grew compared with the week before. The current week is left out until it ends.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "WITH w AS (\n  SELECT date_trunc('week', paid_at, 'Africa/Kampala') AS wk, sum(amount) AS gross FROM monitor.sales\n   WHERE business IN ($business) AND paid_at >= $__timeFrom()::timestamptz - interval '7 days' AND paid_at < $__timeTo()::timestamptz\n   GROUP BY 1)\nSELECT wk AS time, 100.0 * (gross - lag(gross) OVER (ORDER BY wk)) / nullif(lag(gross) OVER (ORDER BY wk), 0) AS \"Growth\"\n  FROM w WHERE wk < date_trunc('week', now(), 'Africa/Kampala') ORDER BY 1 OFFSET 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": null,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 0,
+        "color": "#0ca30c"
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 25,
+   "gridPos": {
+    "x": 8,
+    "y": 28,
+    "w": 8,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "New vs returning customers per week",
+   "description": "Different customers who paid each week: first-timers vs people who had bought before.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT date_trunc('week', paid_at, 'Africa/Kampala') AS time,\n       count(DISTINCT customer_no) FILTER (WHERE first_purchase) AS \"New\",\n       count(DISTINCT customer_no) - count(DISTINCT customer_no) FILTER (WHERE first_purchase) AS \"Returning\"\n  FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "New"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#199e70"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Returning"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 26,
+   "gridPos": {
+    "x": 16,
+    "y": 28,
+    "w": 8,
+    "h": 8
+   }
+  },
+  {
+   "type": "table",
+   "title": "Month by month",
+   "description": "All months since the first sale, whatever the time picker says. Growth for the running month compares with the same days of last month.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH m AS (\n  SELECT date_trunc('month', paid_at, 'Africa/Kampala') AS mo, sum(amount) AS gross, sum(net_amount) AS net, sum(gateway_fee) AS fees,\n         count(*) AS n, count(DISTINCT customer_no) AS customers, count(*) FILTER (WHERE first_purchase) AS new_c\n    FROM monitor.sales WHERE business IN ($business) GROUP BY 1)\nSELECT to_char(mo, 'YYYY Mon') AS \"Month\", gross AS \"Gross sales\", net AS \"Net to businesses\", fees AS \"Fees\",\n       n AS \"Sales\", round(gross / n) AS \"Average sale\", customers AS \"Customers\", new_c AS \"New customers\",\n       100.0 * (gross - gross_before) / nullif(gross_before, 0) AS \"Growth\"\n  FROM (SELECT m.*, CASE WHEN mo = date_trunc('month', now(), 'Africa/Kampala')\n                         -- running month: compare with the same days of last month, not all of it\n                         THEN (SELECT coalesce(sum(amount), 0) FROM monitor.sales WHERE business IN ($business)\n                                AND paid_at >= mo - interval '1 month' AND paid_at < now() - interval '1 month')\n                         ELSE lag(gross) OVER (ORDER BY mo) END AS gross_before FROM m) m\n ORDER BY mo DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gross sales"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Net to businesses"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fees"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Average sale"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Growth"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#d03b3b"
+          },
+          {
+           "value": 0,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 27,
+   "gridPos": {
+    "x": 0,
+    "y": 36,
+    "w": 24,
+    "h": 7
+   }
+  },
+  {
+   "type": "row",
+   "title": "Where the money comes from",
+   "id": 28,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 43,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "table",
+   "title": "By business",
+   "description": "Growth compares with the same length of time just before. Month target = sales so far this calendar month as a % of the business's monthly target.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nWITH cur AS (SELECT business, sum(amount) AS gross, sum(net_amount) AS net, sum(gateway_fee) AS fees, count(*) AS n,\n                    count(DISTINCT customer_no) AS customers, count(DISTINCT router) AS routers\n               FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) GROUP BY 1),\n     prev AS (SELECT business, sum(amount) AS gross FROM monitor.sales WHERE paid_at >= $__timeFrom()::timestamptz - ($__timeTo()::timestamptz - $__timeFrom()::timestamptz) AND paid_at < $__timeFrom()::timestamptz AND business IN ($business) GROUP BY 1),\n     mtd AS (SELECT business, sum(amount) AS gross FROM monitor.sales WHERE paid_at >= date_trunc('month', now(), 'Africa/Kampala') AND business IN ($business) GROUP BY 1)\nSELECT c.business AS \"Business\", c.gross AS \"Gross sales\", c.net AS \"Net\", c.fees AS \"Fees\", c.n AS \"Sales\",\n       round(c.gross / c.n) AS \"Average sale\", c.customers AS \"Customers\", c.routers AS \"Routers\",\n       100.0 * (c.gross - p.gross) / nullif(p.gross, 0) AS \"Growth\",\n       100.0 * c.gross / nullif(sum(c.gross) OVER (), 0) AS \"Share\",\n       100.0 * coalesce(m.gross, 0) / nullif(t.monthly_target, 0) AS \"Month target\"\n  FROM cur c LEFT JOIN prev p USING (business) LEFT JOIN mtd m USING (business)\n  LEFT JOIN monitor.businesses t ON t.business = c.business\n ORDER BY 2 DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gross sales"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Net"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fees"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Average sale"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Growth"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#d03b3b"
+          },
+          {
+           "value": 0,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "max",
+        "value": 100
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic",
+         "valueDisplayMode": "text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Month target"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#fab219"
+          },
+          {
+           "value": 100,
+           "color": "#0ca30c"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 29,
+   "gridPos": {
+    "x": 0,
+    "y": 44,
+    "w": 24,
+    "h": 7
+   }
+  },
+  {
+   "type": "table",
+   "title": "By router",
+   "description": "Per day counts only the days since the router was added, so new routers aren't made to look weak.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nSELECT router AS \"Router\", business AS \"Business\", sum(amount) AS \"Gross sales\", count(*) AS \"Sales\",\n       count(DISTINCT customer_no) AS \"Customers\",\n       sum(amount) / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - greatest($__timeFrom()::timestamptz, min(r.created_at))) / 86400) AS \"Per day\",\n       100.0 * sum(amount) / nullif(sum(sum(amount)) OVER (), 0) AS \"Share\"\n  FROM monitor.sales s LEFT JOIN (SELECT router AS rname, min(created_at) AS created_at FROM monitor.routers GROUP BY 1) r ON r.rname = s.router\n WHERE $__timeFilter(s.paid_at) AND s.business IN ($business) GROUP BY 1, 2 ORDER BY 3 DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gross sales"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Per day"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "max",
+        "value": 100
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic",
+         "valueDisplayMode": "text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 30,
+   "gridPos": {
+    "x": 0,
+    "y": 51,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "table",
+   "title": "By package",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nSELECT package AS \"Package\", max(package_price) AS \"Price\", count(*) AS \"Sales\", sum(amount) AS \"Gross sales\",\n       100.0 * sum(amount) / nullif(sum(sum(amount)) OVER (), 0) AS \"Share\"\n  FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) GROUP BY 1 ORDER BY 4 DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Price"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gross sales"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "max",
+        "value": 100
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic",
+         "valueDisplayMode": "text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 31,
+   "gridPos": {
+    "x": 12,
+    "y": 51,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "table",
+   "title": "By mobile money network",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nSELECT network AS \"Network\", count(*) AS \"Sales\", sum(amount) AS \"Gross sales\", sum(gateway_fee) AS \"Fees\",\n       100.0 * sum(gateway_fee) / nullif(sum(amount), 0) AS \"Fees %\",\n       100.0 * sum(amount) / nullif(sum(sum(amount)) OVER (), 0) AS \"Share\"\n  FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) GROUP BY 1 ORDER BY 3 DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gross sales"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fees"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fees %"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "max",
+        "value": 100
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic",
+         "valueDisplayMode": "text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 32,
+   "gridPos": {
+    "x": 0,
+    "y": 59,
+    "w": 8,
+    "h": 7
+   }
+  },
+  {
+   "type": "barchart",
+   "title": "Average sales by hour of day",
+   "description": "Average sales in each hour of the day (Kampala time) over the period: when customers buy.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nSELECT lpad(h::text, 2, '0') || ':00' AS \"Hour\",\n       coalesce((SELECT sum(amount) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) AND extract(hour FROM paid_at AT TIME ZONE 'Africa/Kampala') = h), 0)\n       / greatest(1, extract(epoch FROM $__timeTo()::timestamptz - $__timeFrom()::timestamptz) / 86400) AS \"Average sales\"\n  FROM generate_series(0, 23) h ORDER BY h",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "decimals": 2,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "min": 0,
+     "custom": {
+      "fillOpacity": 80,
+      "lineWidth": 0,
+      "gradientMode": "none",
+      "axisBorderShow": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "xField": "Hour",
+    "orientation": "vertical",
+    "showValue": "never",
+    "barWidth": 0.8,
+    "groupWidth": 0.7,
+    "barRadius": 0.1,
+    "stacking": "none",
+    "xTickLabelRotation": 0,
+    "xTickLabelSpacing": 60,
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   },
+   "id": 33,
+   "gridPos": {
+    "x": 8,
+    "y": 59,
+    "w": 8,
+    "h": 7
+   }
+  },
+  {
+   "type": "barchart",
+   "title": "Average sales by weekday",
+   "description": "Average sales on each day of the week over the period.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nSELECT to_char(date '2024-01-01' + (d - 1), 'Dy') AS \"Day\",\n       coalesce((SELECT sum(amount) FROM monitor.sales WHERE $__timeFilter(paid_at) AND business IN ($business) AND extract(isodow FROM paid_at AT TIME ZONE 'Africa/Kampala') = d), 0)\n       / greatest(1, (SELECT count(*) FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz, 'Africa/Kampala'),\n                                                           $__timeTo()::timestamptz - interval '1 second', interval '1 day') g\n                       WHERE extract(isodow FROM g AT TIME ZONE 'Africa/Kampala') = d)) AS \"Average sales\"\n  FROM generate_series(1, 7) d ORDER BY d",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "decimals": 2,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "min": 0,
+     "custom": {
+      "fillOpacity": 80,
+      "lineWidth": 0,
+      "gradientMode": "none",
+      "axisBorderShow": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "xField": "Day",
+    "orientation": "vertical",
+    "showValue": "never",
+    "barWidth": 0.8,
+    "groupWidth": 0.7,
+    "barRadius": 0.1,
+    "stacking": "none",
+    "xTickLabelRotation": 0,
+    "xTickLabelSpacing": 60,
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   },
+   "id": 34,
+   "gridPos": {
+    "x": 16,
+    "y": 59,
+    "w": 8,
+    "h": 7
+   }
+  },
+  {
+   "type": "row",
+   "title": "Cash: wallets and withdrawals",
+   "id": 35,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 66,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Available in wallets",
+   "description": "Money the businesses can withdraw now.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(available_balance), 0) FROM monitor.wallets WHERE business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 36,
+   "gridPos": {
+    "x": 0,
+    "y": 67,
+    "w": 6,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Pending",
+   "description": "Collected but not yet released to the wallets.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(pending_balance), 0) FROM monitor.wallets WHERE business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 37,
+   "gridPos": {
+    "x": 6,
+    "y": 67,
+    "w": 6,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Reserved",
+   "description": "Held for withdrawals that are being paid out.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(reserved_balance), 0) FROM monitor.wallets WHERE business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 38,
+   "gridPos": {
+    "x": 12,
+    "y": 67,
+    "w": 6,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Withdrawn in period",
+   "description": "Money paid out to the businesses in the time range.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT coalesce(sum(amount), 0) FROM monitor.withdrawals WHERE status = 'COMPLETED' AND $__timeFilter(completed_at) AND business IN ($business)",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 26
+    }
+   },
+   "id": 39,
+   "gridPos": {
+    "x": 18,
+    "y": 67,
+    "w": 6,
+    "h": 4
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Withdrawals",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "SELECT date_trunc('day', completed_at, 'Africa/Kampala') AS time, sum(amount) AS \"Paid out\", sum(fee) AS \"Withdrawal fees\"\n  FROM monitor.withdrawals WHERE status = 'COMPLETED' AND $__timeFilter(completed_at) AND business IN ($business)\n GROUP BY 1 ORDER BY 1",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currency:UGX ",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Paid out"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Withdrawal fees"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "id": 40,
+   "gridPos": {
+    "x": 0,
+    "y": 71,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "table",
+   "title": "Wallets by business",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "wifidb"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "wifidb"
+     },
+     "rawSql": "\nSELECT business AS \"Business\", available_balance AS \"Available\", pending_balance AS \"Pending\", reserved_balance AS \"Reserved\",\n       total_collected AS \"Collected (all time)\", total_fees AS \"Fees (all time)\", total_withdrawn AS \"Withdrawn (all time)\"\n  FROM monitor.wallets WHERE business IN ($business) ORDER BY 2 DESC",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {},
+      "indexByName": {}
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Available"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Pending"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Reserved"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Collected (all time)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fees (all time)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Withdrawn (all time)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currency:UGX "
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 41,
+   "gridPos": {
+    "x": 12,
+    "y": 71,
+    "w": 12,
+    "h": 8
+   }
+  }
+ ]
+}

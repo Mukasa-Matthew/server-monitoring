@@ -2,7 +2,7 @@
  "uid": "srv-containers",
  "title": "Containers",
  "tags": [
-  "server-monitor"
+  "cat-infra"
  ],
  "schemaVersion": 41,
  "time": {
@@ -16,12 +16,56 @@
  "fiscalYearStartMonth": 0,
  "links": [
   {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
    "type": "dashboards",
    "tags": [
-    "server-monitor"
+    "cat-infra"
    ],
-   "asDropdown": false,
-   "title": "Dashboards",
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
    "includeVars": true,
    "keepTime": true
   }

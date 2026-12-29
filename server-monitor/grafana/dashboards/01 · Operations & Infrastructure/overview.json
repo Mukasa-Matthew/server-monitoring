@@ -2,7 +2,7 @@
  "uid": "srv-overview",
  "title": "Server Overview",
  "tags": [
-  "server-monitor"
+  "cat-overview"
  ],
  "schemaVersion": 41,
  "time": {
@@ -16,12 +16,56 @@
  "fiscalYearStartMonth": 0,
  "links": [
   {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
    "type": "dashboards",
    "tags": [
-    "server-monitor"
+    "cat-infra"
    ],
-   "asDropdown": false,
-   "title": "Dashboards",
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
    "includeVars": true,
    "keepTime": true
   }
@@ -57,7 +101,7 @@
  "panels": [
   {
    "type": "row",
-   "title": "$server \u00b7 status",
+   "title": "$server \u00b7 Executive Status",
    "id": 1,
    "collapsed": false,
    "gridPos": {
@@ -170,8 +214,8 @@
   },
   {
    "type": "stat",
-   "title": "Revenue today (UGX)",
-   "description": " Click the number to see the list.",
+   "title": "Core apps (AirPairy + Synergy)",
+   "description": "Live core services running: AirPairy backend, frontend & worker + Synergy backend & frontend (5 = all healthy). Click the number to see the list.",
    "datasource": {
     "type": "prometheus",
     "uid": "prom"
@@ -182,7 +226,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "sum(billing_revenue{server=\"$server\", window=\"today\"}) or vector(0)",
+     "expr": "count(app_up{server=\"$server\", app=~\"wifi-backend-green|wifi-frontend-green|wifi-worker|school-identity-backend-1|school-identity-frontend-1\"} == 1) or vector(0)",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -191,25 +235,28 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "locale",
+     "unit": "none",
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
         "value": null,
-        "color": "text"
+        "color": "#d03b3b"
+       },
+       {
+        "value": 5,
+        "color": "#0ca30c"
        }
       ]
      },
      "color": {
-      "mode": "fixed",
-      "fixedColor": "#3987e5"
+      "mode": "thresholds"
      },
      "mappings": [],
      "links": [
       {
-       "title": "Show revenue by router (today, ugx)",
-       "url": "/d/srv-business?${__url_time_range}&var-server=${server}&viewPanel=panel-16"
+       "title": "Show apps",
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -223,7 +270,7 @@
      "fields": "",
      "values": false
     },
-    "colorMode": "none",
+    "colorMode": "value",
     "graphMode": "none",
     "textMode": "auto",
     "justifyMode": "auto",
@@ -237,8 +284,8 @@
    },
    "links": [
     {
-     "title": "Show revenue by router (today, ugx)",
-     "url": "/d/srv-business?${__url_time_range}&var-server=${server}&viewPanel=panel-16"
+     "title": "Show apps",
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ],
    "id": 3,
@@ -330,7 +377,7 @@
   },
   {
    "type": "stat",
-   "title": "Sites & apps down",
+   "title": "Revenue today (UGX)",
    "description": " Click the number to see the list.",
    "datasource": {
     "type": "prometheus",
@@ -342,7 +389,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "(count(probe_success{server=\"$server\"} == 0) or vector(0)) + (count(app_up{server=\"$server\", routed=\"live\"} == 0) or vector(0))",
+     "expr": "sum(billing_revenue{server=\"$server\", window=\"today\"}) or vector(0)",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -351,28 +398,25 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "none",
+     "unit": "locale",
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
         "value": null,
         "color": "text"
-       },
-       {
-        "value": 1,
-        "color": "#d03b3b"
        }
       ]
      },
      "color": {
-      "mode": "thresholds"
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
      },
      "mappings": [],
      "links": [
       {
-       "title": "Show sites",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+       "title": "Show revenue by router (today, ugx)",
+       "url": "/d/srv-business?${__url_time_range}&var-server=${server}&viewPanel=panel-16"
       }
      ]
     },
@@ -386,7 +430,7 @@
      "fields": "",
      "values": false
     },
-    "colorMode": "value",
+    "colorMode": "none",
     "graphMode": "none",
     "textMode": "auto",
     "justifyMode": "auto",
@@ -400,8 +444,8 @@
    },
    "links": [
     {
-     "title": "Show sites",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+     "title": "Show revenue by router (today, ugx)",
+     "url": "/d/srv-business?${__url_time_range}&var-server=${server}&viewPanel=panel-16"
     }
    ],
    "id": 5,
@@ -456,7 +500,7 @@
      "links": [
       {
        "title": "Show active alerts",
-       "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-19"
+       "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -492,14 +536,14 @@
    "links": [
     {
      "title": "Show active alerts",
-     "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-19"
+     "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ]
   },
   {
    "type": "stat",
-   "title": "Security updates",
-   "description": " Click the number to see the list.",
+   "title": "Server uptime",
+   "description": "Time since Contabo last rebooted. A sudden drop to minutes means an unexpected reboot. Click the number to see the list.",
    "datasource": {
     "type": "prometheus",
     "uid": "prom"
@@ -510,7 +554,7 @@
       "type": "prometheus",
       "uid": "prom"
      },
-     "expr": "node_pending_updates{server=\"$server\", kind=\"security\"}",
+     "expr": "node_uptime_seconds{server=\"$server\"}",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -519,28 +563,26 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "none",
+     "unit": "dtdurations",
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
         "value": null,
         "color": "text"
-       },
-       {
-        "value": 1,
-        "color": "#fab219"
        }
       ]
      },
      "color": {
-      "mode": "thresholds"
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
      },
      "mappings": [],
+     "decimals": 0,
      "links": [
       {
-       "title": "Show pending updates",
-       "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+       "title": "Open details",
+       "url": "/d/srv-host?${__url_time_range}&var-server=${server}"
       }
      ]
     },
@@ -554,7 +596,7 @@
      "fields": "",
      "values": false
     },
-    "colorMode": "value",
+    "colorMode": "none",
     "graphMode": "none",
     "textMode": "auto",
     "justifyMode": "auto",
@@ -568,8 +610,8 @@
    },
    "links": [
     {
-     "title": "Show pending updates",
-     "url": "/d/srv-host?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
+     "title": "Open details",
+     "url": "/d/srv-host?${__url_time_range}&var-server=${server}"
     }
    ],
    "id": 7,
@@ -582,7 +624,7 @@
   },
   {
    "type": "row",
-   "title": "Resources",
+   "title": "Resources & Capacity",
    "id": 8,
    "collapsed": false,
    "gridPos": {
@@ -658,7 +700,7 @@
    },
    "links": [
     {
-     "title": "Server details",
+     "title": "Server Health",
      "url": "/d/srv-host"
     }
    ],
@@ -666,7 +708,7 @@
    "gridPos": {
     "x": 0,
     "y": 6,
-    "w": 6,
+    "w": 5,
     "h": 6
    }
   },
@@ -733,17 +775,23 @@
     "minVizHeight": 75,
     "minVizWidth": 75
    },
+   "links": [
+    {
+     "title": "Server Health",
+     "url": "/d/srv-host"
+    }
+   ],
    "id": 10,
    "gridPos": {
-    "x": 6,
+    "x": 5,
     "y": 6,
-    "w": 6,
+    "w": 5,
     "h": 6
    }
   },
   {
    "type": "gauge",
-   "title": "Disk",
+   "title": "Disk (/)",
    "description": "",
    "datasource": {
     "type": "prometheus",
@@ -806,9 +854,80 @@
    },
    "id": 11,
    "gridPos": {
-    "x": 12,
+    "x": 10,
     "y": 6,
-    "w": 6,
+    "w": 5,
+    "h": 6
+   }
+  },
+  {
+   "type": "gauge",
+   "title": "Swap used",
+   "description": "High swap usage is an early warning of memory pressure before the Linux OOM killer triggers.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "(node_memory_bytes{server=\"$server\", kind=\"SwapTotal\"} - on(server) node_memory_bytes{server=\"$server\", kind=\"SwapFree\"}) / on(server) clamp_min(node_memory_bytes{server=\"$server\", kind=\"SwapTotal\"}, 1) * 100",
+     "legendFormat": "",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 40,
+        "color": "#fab219"
+       },
+       {
+        "value": 75,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "showThresholdMarkers": true,
+    "showThresholdLabels": false,
+    "orientation": "auto",
+    "sizing": "auto",
+    "minVizHeight": 75,
+    "minVizWidth": 75
+   },
+   "id": 12,
+   "gridPos": {
+    "x": 15,
+    "y": 6,
+    "w": 4,
     "h": 6
    }
   },
@@ -875,22 +994,342 @@
     "minVizHeight": 75,
     "minVizWidth": 75
    },
-   "id": 12,
+   "id": 13,
    "gridPos": {
-    "x": 18,
+    "x": 19,
     "y": 6,
-    "w": 6,
+    "w": 5,
     "h": 6
    }
   },
   {
    "type": "row",
-   "title": "Trends",
-   "id": 13,
+   "title": "AirPairy & Synergy \u00b7 API Traffic",
+   "id": 14,
    "collapsed": false,
    "gridPos": {
     "x": 0,
     "y": 12,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "AirPairy & Synergy API requests",
+   "description": "Live /api/* traffic across your two core platforms:\n\u2022 AirPairy (app.airpairy.com) \u2014 split between real user/captive-portal/payment calls and background MikroTik router + WinBox relay heartbeats so human traffic spikes stand out clearly.\n\u2022 Synergy (schools.airpairy.com) \u2014 school IT admin, student/staff/visitor APIs, and public registration.\n\u2022 API Server Errors (5xx) \u2014 any /api/* request that failed on the backend (should stay at 0).\nClick the panel link (\u2197) to open the full API Traffic dashboard.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` != `/api/router/` != `/api/internal/winbox/` [$__auto])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "AirPairy \u00b7 Portal, Payments & Dashboard"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` |~ `/api/(router|internal/winbox)/` [$__auto])) or vector(0)",
+     "refId": "B",
+     "legendFormat": "AirPairy \u00b7 Router & WinBox Sync"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=schools\\.` [$__auto])) or vector(0)",
+     "refId": "C",
+     "legendFormat": "Synergy \u00b7 School Identity API"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\", status=\"5xx\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` [$__auto])) or vector(0)",
+     "refId": "D",
+     "legendFormat": "API Server Errors (5xx)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 14,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 Portal, Payments & Dashboard"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 Router & WinBox Sync"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#199e70"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 6
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Synergy \u00b7 School Identity API"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "API Server Errors (5xx)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "lastNotNull",
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "links": [
+    {
+     "title": "Open API Traffic dashboard",
+     "url": "/d/srv-api"
+    }
+   ],
+   "id": 15,
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 15,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "API response time (p95, true speed)",
+   "description": "95th-percentile API latency: 95% of real API calls finish faster than this line.\n\u2022 Under 0.5s = snappy  \u2022 1s+ (amber) = noticeable delay  \u2022 3s+ (red) = slow.\n\u2022 MikroTik management.rsc (?wait=8) long-poll requests are intentionally excluded so their 8-second hold time never distorts true user and payment API speed.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.95, {server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)",
+     "refId": "A",
+     "legendFormat": "AirPairy API (p95)"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.95, {server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=schools\\.` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)",
+     "refId": "B",
+     "legendFormat": "Synergy API (p95)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       },
+       {
+        "value": 3,
+        "color": "#d03b3b"
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy API (p95)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Synergy API (p95)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "lastNotNull",
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "links": [
+    {
+     "title": "Open API Traffic dashboard",
+     "url": "/d/srv-api"
+    }
+   ],
+   "id": 16,
+   "gridPos": {
+    "x": 15,
+    "y": 13,
+    "w": 9,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "System Trends & Top Memory Consumers",
+   "id": 17,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 22,
     "w": 24,
     "h": 1
    },
@@ -996,10 +1435,87 @@
      "sort": "desc"
     }
    },
-   "id": 14,
+   "id": 18,
    "gridPos": {
     "x": 0,
-    "y": 13,
+    "y": 23,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "bargauge",
+   "title": "Top processes & JVMs by RAM (now)",
+   "description": "Live resident memory (RSS) of the heaviest processes on Contabo\u2014including systemd Java services (AirPairy worker/backend) AND Docker containers.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sort_desc(node_top_process_memory_bytes{server=\"$server\"})",
+     "legendFormat": "{{process}}",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 600000000,
+        "color": "#fab219"
+       },
+       {
+        "value": 1000000000,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "showUnfilled": true,
+    "valueMode": "color",
+    "namePlacement": "left",
+    "sizing": "manual",
+    "minVizHeight": 16,
+    "maxVizHeight": 28,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 14
+    },
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "id": 19,
+   "gridPos": {
+    "x": 12,
+    "y": 23,
     "w": 12,
     "h": 8
    }
@@ -1076,10 +1592,10 @@
      "url": "/d/srv-radius?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ],
-   "id": 15,
+   "id": 20,
    "gridPos": {
-    "x": 12,
-    "y": 13,
+    "x": 0,
+    "y": 31,
     "w": 12,
     "h": 8
    }
@@ -1183,117 +1699,10 @@
      "sort": "desc"
     }
    },
-   "id": 16,
-   "gridPos": {
-    "x": 0,
-    "y": 21,
-    "w": 12,
-    "h": 8
-   }
-  },
-  {
-   "type": "timeseries",
-   "title": "HTTP requests",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prom"
-   },
-   "targets": [
-    {
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prom"
-     },
-     "expr": "sum(rate(nginx_requests_total{server=\"$server\"}[$__rate_interval]))",
-     "legendFormat": "All",
-     "refId": "A"
-    },
-    {
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prom"
-     },
-     "expr": "sum(rate(nginx_requests_total{server=\"$server\", status=\"5xx\"}[$__rate_interval])) or vector(0)",
-     "legendFormat": "Server errors (5xx)",
-     "refId": "B"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "reqps",
-     "custom": {
-      "drawStyle": "line",
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "none",
-      "showPoints": "never",
-      "pointSize": 8,
-      "lineInterpolation": "smooth",
-      "spanNulls": 60000,
-      "stacking": {
-       "mode": "none",
-       "group": "A"
-      },
-      "axisBorderShow": false,
-      "axisSoftMin": 0,
-      "thresholdsStyle": {
-       "mode": "off"
-      }
-     },
-     "color": {
-      "mode": "palette-classic"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "All"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#3987e5"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Server errors (5xx)"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#d03b3b"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom",
-     "showLegend": true,
-     "calcs": []
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   },
-   "id": 17,
+   "id": 21,
    "gridPos": {
     "x": 12,
-    "y": 21,
+    "y": 31,
     "w": 12,
     "h": 8
    }
@@ -1301,11 +1710,11 @@
   {
    "type": "row",
    "title": "Needs attention",
-   "id": 18,
+   "id": 22,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 29,
+    "y": 39,
     "w": 24,
     "h": 1
    },
@@ -1417,7 +1826,7 @@
      "links": [
       {
        "title": "Show active alerts",
-       "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-19"
+       "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -1476,17 +1885,17 @@
      "show": false
     }
    },
-   "id": 19,
+   "id": 23,
    "gridPos": {
     "x": 0,
-    "y": 30,
+    "y": 40,
     "w": 24,
     "h": 12
    },
    "links": [
     {
      "title": "Show active alerts",
-     "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-19"
+     "url": "/d/srv-overview?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ]
   }

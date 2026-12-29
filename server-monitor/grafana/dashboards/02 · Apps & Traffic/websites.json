@@ -2,7 +2,7 @@
  "uid": "srv-websites",
  "title": "Sites & Apps",
  "tags": [
-  "server-monitor"
+  "cat-apps"
  ],
  "schemaVersion": 41,
  "time": {
@@ -16,12 +16,56 @@
  "fiscalYearStartMonth": 0,
  "links": [
   {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
    "type": "dashboards",
    "tags": [
-    "server-monitor"
+    "cat-infra"
    ],
-   "asDropdown": false,
-   "title": "Dashboards",
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
    "includeVars": true,
    "keepTime": true
   }
@@ -57,12 +101,1282 @@
  "panels": [
   {
    "type": "row",
-   "title": "Apps on the server (found automatically from nginx, Docker and systemd; checked every 15s)",
+   "title": "Core Production Platforms \u2014 AirPairy & Synergy",
    "id": 1,
    "collapsed": false,
    "gridPos": {
     "x": 0,
     "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "AirPairy Backend",
+   "description": "Active live Spring Boot slot serving AirPairy APIs.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(app_up{server=\"$server\", app=~\"wifi-backend-green|wifi-backend-blue\", routed=\"live\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 1,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "\u25cf Up",
+         "color": "#0ca30c",
+         "index": 0
+        },
+        "0": {
+         "text": "\u25cf Down",
+         "color": "#d03b3b",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "links": [
+    {
+     "title": "API Traffic",
+     "url": "/d/srv-api"
+    }
+   ],
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "AirPairy Frontend",
+   "description": "Active live Next.js slot serving app.airpairy.com.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(app_up{server=\"$server\", app=~\"wifi-frontend-green|wifi-frontend-blue\", routed=\"live\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 1,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "\u25cf Up",
+         "color": "#0ca30c",
+         "index": 0
+        },
+        "0": {
+         "text": "\u25cf Down",
+         "color": "#d03b3b",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "links": [
+    {
+     "title": "API Traffic",
+     "url": "/d/srv-api"
+    }
+   ],
+   "id": 3,
+   "gridPos": {
+    "x": 5,
+    "y": 1,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "AirPairy Worker",
+   "description": "Dedicated background worker for voucher lifecycle, payment reconciliation, and router telemetry.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(app_up{server=\"$server\", app=\"wifi-worker\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 1,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "\u25cf Up",
+         "color": "#0ca30c",
+         "index": 0
+        },
+        "0": {
+         "text": "\u25cf Down",
+         "color": "#d03b3b",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 10,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Synergy Backend",
+   "description": "School WiFi Identity Spring Boot API container.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(app_up{server=\"$server\", app=\"school-identity-backend-1\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 1,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "\u25cf Up",
+         "color": "#0ca30c",
+         "index": 0
+        },
+        "0": {
+         "text": "\u25cf Down",
+         "color": "#d03b3b",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "links": [
+    {
+     "title": "API Traffic",
+     "url": "/d/srv-api"
+    }
+   ],
+   "id": 5,
+   "gridPos": {
+    "x": 14,
+    "y": 1,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Synergy Frontend",
+   "description": "School WiFi Identity Next.js admin & self-registration portal (schools.airpairy.com).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(app_up{server=\"$server\", app=\"school-identity-frontend-1\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 1,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "\u25cf Up",
+         "color": "#0ca30c",
+         "index": 0
+        },
+        "0": {
+         "text": "\u25cf Down",
+         "color": "#d03b3b",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "links": [
+    {
+     "title": "API Traffic",
+     "url": "/d/srv-api"
+    }
+   ],
+   "id": 6,
+   "gridPos": {
+    "x": 19,
+    "y": 1,
+    "w": 5,
+    "h": 4
+   }
+  },
+  {
+   "type": "row",
+   "title": "Nginx (Reverse Proxy, Traffic & Logs)",
+   "id": 7,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Nginx service",
+   "description": "Whether the nginx systemd service is currently active on Contabo.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(systemd_unit_active{server=\"$server\", unit=\"nginx\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#d03b3b"
+       },
+       {
+        "value": 1,
+        "color": "#0ca30c"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "\u25cf Running",
+         "color": "#0ca30c",
+         "index": 0
+        },
+        "0": {
+         "text": "\u25cf Down",
+         "color": "#d03b3b",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Nginx restarts",
+   "description": "Number of times systemd automatically restarted nginx.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max(systemd_unit_restarts_total{server=\"$server\", unit=\"nginx\"}) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 4,
+    "y": 6,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Nginx requests / s",
+   "description": "Total incoming HTTP/HTTPS requests per second handled by nginx across all sites.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sum(rate(nginx_requests_total{server=\"$server\"}[1m])) or vector(0)",
+     "legendFormat": "",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 8,
+    "y": 6,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Nginx bandwidth out",
+   "description": "Total response bytes per second served by nginx.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "rate(nginx_response_bytes_total{server=\"$server\"}[1m]) or vector(0)",
+     "legendFormat": "",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "Bps",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 11,
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Nginx 5xx (1h)",
+   "description": "Total HTTP 500/502/503/504 responses returned by nginx in the last hour. Should be 0.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sum(increase(nginx_requests_total{server=\"$server\", status=\"5xx\"}[1h])) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#0ca30c"
+       },
+       {
+        "value": 1,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 12,
+   "gridPos": {
+    "x": 16,
+    "y": 6,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Nginx error.log (1h)",
+   "description": "Error/critical lines written to /var/log/nginx/error.log in the last hour (upstream timeouts, 502s, SSL issues).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sum(increase(nginx_error_log_lines_total{server=\"$server\", level=~\"error|crit|alert|emerg\"}[1h])) or vector(0)",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#0ca30c"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 13,
+   "gridPos": {
+    "x": 20,
+    "y": 6,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Nginx requests by HTTP status",
+   "description": "All nginx HTTP traffic grouped by status class (2xx OK, 3xx redirect, 4xx client error/scanner, 5xx backend failure).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sum by (status) (rate(nginx_requests_total{server=\"$server\"}[$__rate_interval]))",
+     "legendFormat": "{{status}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "2xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0ca30c"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "3xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "4xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#fab219"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "5xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "lastNotNull",
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 14,
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Nginx error.log by level",
+   "description": "Lines written to /var/log/nginx/error.log grouped by severity level.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "sum by (level) (increase(nginx_error_log_lines_total{server=\"$server\"}[$__rate_interval]))",
+     "legendFormat": "{{level}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "noValue": "\u2713 No nginx error.log entries"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "crit"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "error"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "warn"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#fab219"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "notice"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 15,
+   "gridPos": {
+    "x": 12,
+    "y": 10,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "logs",
+   "title": "Nginx error.log (live)",
+   "description": "Live stream of /var/log/nginx/error.log (newest first). Shows upstream timeouts, refused connections, and config/SSL errors.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{server=\"$server\", source=\"nginx_error\"}",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "dedupStrategy": "none",
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "enableInfiniteScrolling": true
+   },
+   "id": 16,
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 11
+   }
+  },
+  {
+   "type": "logs",
+   "title": "Nginx access.log \u2014 4xx & 5xx (live)",
+   "description": "Live 4xx and 5xx requests from /var/log/nginx/access.log (newest first).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{server=\"$server\", source=\"nginx_access\", status=~\"4xx|5xx\"} | regexp `^(?P<ip>\\S+) \\S+ \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>[^ \"]*)[^\"]*\" (?P<code>\\d{3}) (?P<bytes>\\d+) \"(?P<ref>[^\"]*)\" \"(?P<ua>[^\"]*)\"[^h]*(?:host=(?P<host>\\S+) rt=(?P<rt>\\S+))?` | line_format `{{.code}}  {{.method}}  {{.host}}{{.path}}   {{if .rt}}{{.rt}}s{{end}}   from {{.ip}}`",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": false,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "dedupStrategy": "none",
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "enableInfiniteScrolling": true
+   },
+   "id": 17,
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 11
+   }
+  },
+  {
+   "type": "row",
+   "title": "All apps on the server (found automatically from nginx, Docker and systemd; checked every 15s)",
+   "id": 18,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 29,
     "w": 24,
     "h": 1
    },
@@ -109,7 +1423,7 @@
      "links": [
       {
        "title": "Show apps",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -135,17 +1449,17 @@
      "valueSize": 34
     }
    },
-   "id": 2,
+   "id": 19,
    "gridPos": {
     "x": 0,
-    "y": 1,
+    "y": 30,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show apps",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ]
   },
@@ -193,7 +1507,7 @@
      "links": [
       {
        "title": "Show apps",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -219,17 +1533,17 @@
      "valueSize": 34
     }
    },
-   "id": 3,
+   "id": 20,
    "gridPos": {
     "x": 6,
-    "y": 1,
+    "y": 30,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show apps",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ]
   },
@@ -274,7 +1588,7 @@
      "links": [
       {
        "title": "Show apps",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -300,17 +1614,17 @@
      "valueSize": 34
     }
    },
-   "id": 4,
+   "id": 21,
    "gridPos": {
     "x": 12,
-    "y": 1,
+    "y": 30,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show apps",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ]
   },
@@ -358,7 +1672,7 @@
      "links": [
       {
        "title": "Show apps",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
       }
      ]
     },
@@ -384,17 +1698,17 @@
      "valueSize": 34
     }
    },
-   "id": 5,
+   "id": 22,
    "gridPos": {
     "x": 18,
-    "y": 1,
+    "y": 30,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show apps",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-6"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-23"
     }
    ]
   },
@@ -693,10 +2007,10 @@
      "show": false
     }
    },
-   "id": 6,
+   "id": 23,
    "gridPos": {
     "x": 0,
-    "y": 5,
+    "y": 34,
     "w": 24,
     "h": 11
    }
@@ -770,10 +2084,10 @@
      "values": false
     }
    },
-   "id": 7,
+   "id": 24,
    "gridPos": {
     "x": 0,
-    "y": 16,
+    "y": 45,
     "w": 12,
     "h": 9
    }
@@ -838,10 +2152,10 @@
      "sort": "desc"
     }
    },
-   "id": 8,
+   "id": 25,
    "gridPos": {
     "x": 12,
-    "y": 16,
+    "y": 45,
     "w": 12,
     "h": 9
    }
@@ -849,11 +2163,11 @@
   {
    "type": "row",
    "title": "Traffic per site",
-   "id": 9,
+   "id": 26,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 25,
+    "y": 54,
     "w": 24,
     "h": 1
    },
@@ -918,10 +2232,10 @@
      "sort": "desc"
     }
    },
-   "id": 10,
+   "id": 27,
    "gridPos": {
     "x": 0,
-    "y": 26,
+    "y": 55,
     "w": 8,
     "h": 8
    }
@@ -985,10 +2299,10 @@
      "sort": "desc"
     }
    },
-   "id": 11,
+   "id": 28,
    "gridPos": {
     "x": 8,
-    "y": 26,
+    "y": 55,
     "w": 8,
     "h": 8
    }
@@ -1052,10 +2366,10 @@
      "sort": "desc"
     }
    },
-   "id": 12,
+   "id": 29,
    "gridPos": {
     "x": 16,
-    "y": 26,
+    "y": 55,
     "w": 8,
     "h": 8
    }
@@ -1063,11 +2377,11 @@
   {
    "type": "row",
    "title": "WinBox relay (remote access to routers, checked from the internet every minute)",
-   "id": 13,
+   "id": 30,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 34,
+    "y": 63,
     "w": 24,
     "h": 1
    },
@@ -1264,10 +2578,10 @@
      "show": false
     }
    },
-   "id": 14,
+   "id": 31,
    "gridPos": {
     "x": 0,
-    "y": 35,
+    "y": 64,
     "w": 24,
     "h": 6
    }
@@ -1275,11 +2589,11 @@
   {
    "type": "row",
    "title": "Public sites (checked from this PC every minute, over the internet)",
-   "id": 15,
+   "id": 32,
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 41,
+    "y": 70,
     "w": 24,
     "h": 1
    },
@@ -1326,7 +2640,7 @@
      "links": [
       {
        "title": "Show sites",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
       }
      ]
     },
@@ -1352,17 +2666,17 @@
      "valueSize": 34
     }
    },
-   "id": 16,
+   "id": 33,
    "gridPos": {
     "x": 0,
-    "y": 42,
+    "y": 71,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show sites",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
     }
    ]
   },
@@ -1410,7 +2724,7 @@
      "links": [
       {
        "title": "Show sites",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
       }
      ]
     },
@@ -1436,17 +2750,17 @@
      "valueSize": 34
     }
    },
-   "id": 17,
+   "id": 34,
    "gridPos": {
     "x": 6,
-    "y": 42,
+    "y": 71,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show sites",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
     }
    ]
   },
@@ -1499,7 +2813,7 @@
      "links": [
       {
        "title": "Show sites",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
       }
      ]
     },
@@ -1525,17 +2839,17 @@
      "valueSize": 34
     }
    },
-   "id": 18,
+   "id": 35,
    "gridPos": {
     "x": 12,
-    "y": 42,
+    "y": 71,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show sites",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
     }
    ]
   },
@@ -1588,7 +2902,7 @@
      "links": [
       {
        "title": "Show sites",
-       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+       "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
       }
      ]
     },
@@ -1614,17 +2928,17 @@
      "valueSize": 34
     }
    },
-   "id": 19,
+   "id": 36,
    "gridPos": {
     "x": 18,
-    "y": 42,
+    "y": 71,
     "w": 6,
     "h": 4
    },
    "links": [
     {
      "title": "Show sites",
-     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-20"
+     "url": "/d/srv-websites?${__url_time_range}&var-server=${server}&viewPanel=panel-37"
     }
    ]
   },
@@ -1909,10 +3223,10 @@
      "show": false
     }
    },
-   "id": 20,
+   "id": 37,
    "gridPos": {
     "x": 0,
-    "y": 46,
+    "y": 75,
     "w": 24,
     "h": 10
    }
@@ -1976,10 +3290,10 @@
      "sort": "desc"
     }
    },
-   "id": 21,
+   "id": 38,
    "gridPos": {
     "x": 0,
-    "y": 56,
+    "y": 85,
     "w": 24,
     "h": 9
    }

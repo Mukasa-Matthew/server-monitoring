@@ -2,7 +2,7 @@
  "uid": "srv-databases",
  "title": "Databases",
  "tags": [
-  "server-monitor"
+  "cat-infra"
  ],
  "schemaVersion": 41,
  "time": {
@@ -16,12 +16,56 @@
  "fiscalYearStartMonth": 0,
  "links": [
   {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
    "type": "dashboards",
    "tags": [
-    "server-monitor"
+    "cat-infra"
    ],
-   "asDropdown": false,
-   "title": "Dashboards",
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
    "includeVars": true,
    "keepTime": true
   }
@@ -1130,7 +1174,7 @@
   },
   {
    "type": "row",
-   "title": "Backups (WiFi billing database, nightly at 02:00; the PC pulls a copy at 07:00)",
+   "title": "Redis (Synergy sessions, rate limits & Thewton Pay cache)",
    "id": 16,
    "collapsed": false,
    "gridPos": {
@@ -1142,9 +1186,332 @@
    "panels": []
   },
   {
+   "type": "table",
+   "title": "Redis instances",
+   "description": "Live health of Redis containers on Contabo (Synergy admin sessions/rate-limits/nonce store and Thewton Pay).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max by (redis) (redis_up{server=\"$server\"})",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max by (redis) (redis_memory_bytes{server=\"$server\"})",
+     "legendFormat": "",
+     "refId": "B",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max by (redis) (redis_clients{server=\"$server\"})",
+     "legendFormat": "",
+     "refId": "C",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max by (redis) (redis_ops_per_sec{server=\"$server\"})",
+     "legendFormat": "",
+     "refId": "D",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max by (redis) (redis_rdb_ok{server=\"$server\"})",
+     "legendFormat": "",
+     "refId": "E",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "joinByField",
+     "options": {
+      "byField": "redis",
+      "mode": "outer"
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "server": true,
+       "job": true,
+       "instance": true,
+       "Time 1": true,
+       "Time 2": true,
+       "Time 3": true,
+       "Time 4": true,
+       "Time 5": true,
+       "Time 6": true,
+       "Time 7": true,
+       "Time 8": true,
+       "Time 9": true
+      },
+      "renameByName": {
+       "redis": "Redis",
+       "Value #A": "Status",
+       "Value #B": "Memory",
+       "Value #C": "Clients",
+       "Value #D": "Ops/sec",
+       "Value #E": "RDB Save"
+      },
+      "indexByName": {}
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Redis",
+        "desc": false
+       }
+      ]
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "\u25cf Up",
+            "color": "#0ca30c",
+            "index": 0
+           },
+           "0": {
+            "text": "\u25cf Down",
+            "color": "#d03b3b",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Memory"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "bytes"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "RDB Save"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "\u25cf OK",
+            "color": "#0ca30c",
+            "index": 0
+           },
+           "0": {
+            "text": "\u25cf Failed",
+            "color": "#d03b3b",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 17,
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 7
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Redis memory & operations",
+   "description": "Memory footprint of each Redis container over time.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "redis_memory_bytes{server=\"$server\"}",
+     "legendFormat": "{{redis}} memory",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 18,
+   "gridPos": {
+    "x": 12,
+    "y": 32,
+    "w": 12,
+    "h": 7
+   }
+  },
+  {
+   "type": "row",
+   "title": "Backups \u2014 AirPairy (radius_db, 02:00) & Synergy (school_identity_db, 02:15); PC pulls at 07:00",
+   "id": 19,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 39,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
    "type": "stat",
-   "title": "Last backup on server",
-   "description": "Kept on the server for 14 days in /var/backups/radius_db.",
+   "title": "AirPairy backup (server)",
+   "description": "Nightly at 02:00, kept 14 days in /var/backups/radius_db.",
    "datasource": {
     "type": "prometheus",
     "uid": "prom"
@@ -1181,8 +1548,7 @@
      "color": {
       "mode": "thresholds"
      },
-     "mappings": [],
-     "noValue": "No backup yet"
+     "mappings": []
     },
     "overrides": []
    },
@@ -1206,18 +1572,18 @@
      "valueSize": 34
     }
    },
-   "id": 17,
+   "id": 20,
    "gridPos": {
     "x": 0,
-    "y": 32,
-    "w": 8,
+    "y": 40,
+    "w": 4,
     "h": 4
    }
   },
   {
    "type": "stat",
-   "title": "Last copy on this PC",
-   "description": "Kept on the PC for 30 days in /mnt/storage/matthew/backups/contabo.",
+   "title": "AirPairy copy (this PC)",
+   "description": "Pulled daily at 07:00, kept 30 days on this PC.",
    "datasource": {
     "type": "prometheus",
     "uid": "prom"
@@ -1254,8 +1620,7 @@
      "color": {
       "mode": "thresholds"
      },
-     "mappings": [],
-     "noValue": "No copy yet"
+     "mappings": []
     },
     "overrides": []
    },
@@ -1279,18 +1644,18 @@
      "valueSize": 34
     }
    },
-   "id": 18,
+   "id": 21,
    "gridPos": {
-    "x": 8,
-    "y": 32,
-    "w": 8,
+    "x": 4,
+    "y": 40,
+    "w": 4,
     "h": 4
    }
   },
   {
    "type": "stat",
-   "title": "Backup size",
-   "description": "Compressed size of the newest dump. A sudden drop means data may have been deleted.",
+   "title": "AirPairy backup size",
+   "description": "Compressed dump size. A sudden drop (>50%) triggers BackupShrank.",
    "datasource": {
     "type": "prometheus",
     "uid": "prom"
@@ -1349,11 +1714,225 @@
      "valueSize": 34
     }
    },
-   "id": 19,
+   "id": 22,
+   "gridPos": {
+    "x": 8,
+    "y": 40,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Synergy backup (server)",
+   "description": "Nightly at 02:15, kept 14 days in /home/matthew/backups/school_identity_db.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "time() - backup_last_timestamp_seconds{backup=\"school_identity_db\", copy=\"server\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dtdurations",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       },
+       {
+        "value": 93600,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 23,
+   "gridPos": {
+    "x": 12,
+    "y": 40,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Synergy copy (this PC)",
+   "description": "Pulled daily at 07:00, kept 30 days on this PC.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "time() - backup_last_timestamp_seconds{backup=\"school_identity_db\", copy=\"pc\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dtdurations",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       },
+       {
+        "value": 180000,
+        "color": "#fab219"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 24,
    "gridPos": {
     "x": 16,
-    "y": 32,
-    "w": 8,
+    "y": 40,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Synergy backup size",
+   "description": "Compressed dump size of Synergy School Identity Postgres.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "backup_last_size_bytes{backup=\"school_identity_db\", copy=\"server\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 25,
+   "gridPos": {
+    "x": 20,
+    "y": 40,
+    "w": 4,
     "h": 4
    }
   }

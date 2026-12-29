@@ -1,0 +1,1658 @@
+{
+ "uid": "srv-api",
+ "title": "API Traffic",
+ "tags": [
+  "cat-apps"
+ ],
+ "schemaVersion": 41,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "refresh": "15s",
+ "timezone": "Africa/Kampala",
+ "graphTooltip": 1,
+ "editable": true,
+ "fiscalYearStartMonth": 0,
+ "links": [
+  {
+   "type": "link",
+   "title": "Overview",
+   "url": "/d/srv-overview/server-overview",
+   "icon": "dashboard",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-infra"
+   ],
+   "asDropdown": true,
+   "title": "Infrastructure",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-apps"
+   ],
+   "asDropdown": true,
+   "title": "Apps & Traffic",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "dashboards",
+   "tags": [
+    "cat-business"
+   ],
+   "asDropdown": true,
+   "title": "AirPairy & Business",
+   "includeVars": true,
+   "keepTime": true
+  },
+  {
+   "type": "link",
+   "title": "Sales Forecast",
+   "url": "/d/srv-forecast/sales-forecast",
+   "icon": "bolt",
+   "includeVars": true,
+   "keepTime": false
+  },
+  {
+   "type": "link",
+   "title": "Security",
+   "url": "/d/srv-security/security",
+   "icon": "shield",
+   "includeVars": true,
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "server",
+    "label": "Server",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prom"
+    },
+    "query": {
+     "query": "label_values(server_up, server)",
+     "refId": "server"
+    },
+    "refresh": 1,
+    "current": {
+     "text": "contabo",
+     "value": "contabo"
+    },
+    "sort": 1,
+    "includeAll": false,
+    "multi": false
+   },
+   {
+    "type": "custom",
+    "name": "app_host",
+    "label": "Application",
+    "includeAll": false,
+    "multi": false,
+    "query": "All (AirPairy + Synergy) : (app|schools)\\.airpairy\\.com,AirPairy (app.airpairy.com) : app\\.airpairy\\.com,Synergy (schools.airpairy.com) : schools\\.airpairy\\.com",
+    "options": [
+     {
+      "text": "All (AirPairy + Synergy)",
+      "value": "(app|schools)\\.airpairy\\.com",
+      "selected": true
+     },
+     {
+      "text": "AirPairy (app.airpairy.com)",
+      "value": "app\\.airpairy\\.com",
+      "selected": false
+     },
+     {
+      "text": "Synergy (schools.airpairy.com)",
+      "value": "schools\\.airpairy\\.com",
+      "selected": false
+     }
+    ],
+    "current": {
+     "text": "All (AirPairy + Synergy)",
+     "value": "(app|schools)\\.airpairy\\.com"
+    }
+   },
+   {
+    "type": "custom",
+    "name": "traffic_filter",
+    "label": "Traffic Type",
+    "includeAll": false,
+    "multi": false,
+    "query": "All API traffic : __none__,Users, Portal & Payments only (hide router/WinBox polls) : /api/(router|internal/winbox)/",
+    "options": [
+     {
+      "text": "All API traffic",
+      "value": "__none__",
+      "selected": true
+     },
+     {
+      "text": "Users, Portal & Payments only (hide router/WinBox polls)",
+      "value": "/api/(router|internal/winbox)/",
+      "selected": false
+     }
+    ],
+    "current": {
+     "text": "All API traffic",
+     "value": "__none__"
+    }
+   },
+   {
+    "type": "custom",
+    "name": "status",
+    "label": "HTTP Status",
+    "includeAll": true,
+    "multi": true,
+    "allValue": ".+",
+    "query": "2xx,3xx,4xx,5xx",
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "AirPairy & Synergy \u00b7 API Summary (selected time window)",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "AirPairy API calls",
+   "description": "Total /api/* requests served by AirPairy (app.airpairy.com) during the selected time window.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` [$__range])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Synergy API calls",
+   "description": "Total /api/* requests served by Synergy School Identity (schools.airpairy.com) during the selected time window.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=schools\\.` [$__range])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Live API rate (1m)",
+   "description": "Current API requests per second over the last 1 minute (respects the Application and Traffic Type filters above).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\", status=~\"$status\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` [1m])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       }
+      ]
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "mappings": [],
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "True API p95 latency",
+   "description": "95% of real API calls finished within this time. Excludes MikroTik management.rsc (?wait=8) long-poll holds so true user speed is shown.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.95, {server=\"$server\", source=\"nginx_access\", status=~\"$status\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__range]) by (server) or vector(0)",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#0ca30c"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       },
+       {
+        "value": 3,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 3
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Client errors (4xx)",
+   "description": "400/401/403/404/429/499 responses: invalid input, expired session tokens, wrong PIN attempts, rate-limited requests, or a mobile user closing the tab early (499).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", source=\"nginx_access\", status=\"4xx\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` [$__range])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "text"
+       },
+       {
+        "value": 50,
+        "color": "#fab219"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Server errors (5xx)",
+   "description": "500/502/503/504 responses: unhandled backend crashes or upstream timeouts. Should always be 0 (green); check Sentry if red.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({server=\"$server\", source=\"nginx_access\", status=\"5xx\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` [$__range])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#0ca30c"
+       },
+       {
+        "value": 1,
+        "color": "#d03b3b"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [],
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "text": {
+     "titleSize": 13,
+     "valueSize": 34
+    }
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   }
+  },
+  {
+   "type": "row",
+   "title": "Request Volume & HTTP Outcomes Over Time",
+   "id": 8,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "API Request Rate by Application & Purpose",
+   "description": "Separates real human & mobile-money API calls from automated background polling:\n\u2022 AirPairy Portal, Payments & Dashboard \u2014 hotspot voucher/checkout calls, MarzPay webhooks, and tenant/superadmin actions.\n\u2022 AirPairy MikroTik Router Sync \u2014 routers fetching management.rsc / config.rsc and reporting active hosts.\n\u2022 AirPairy WinBox Relay Checks \u2014 internal health checks for remote router WinBox tunnels.\n\u2022 Synergy School Identity \u2014 IT admin operations (/api/admin/*) and student/visitor self-registration (/api/public/registration/*).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` != `/api/router/` != `/api/internal/winbox/` [$__auto])) or vector(0)",
+     "refId": "A",
+     "legendFormat": "AirPairy \u00b7 Portal, Payments & Dashboard"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` |= `/api/router/` [$__auto])) or vector(0)",
+     "refId": "B",
+     "legendFormat": "AirPairy \u00b7 MikroTik Router Sync"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` |= `/api/internal/winbox/` [$__auto])) or vector(0)",
+     "refId": "C",
+     "legendFormat": "AirPairy \u00b7 WinBox Relay Checks"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(rate({server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=schools\\.` [$__auto])) or vector(0)",
+     "refId": "D",
+     "legendFormat": "Synergy \u00b7 School Identity & Registration"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 14,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 Portal, Payments & Dashboard"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 MikroTik Router Sync"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#199e70"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 6
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 WinBox Relay Checks"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#898781"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Synergy \u00b7 School Identity & Registration"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "lastNotNull",
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 14,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "API Responses by HTTP Status Class",
+   "description": "How the server answered API requests (follows the filters at the top):\n\u2022 2xx (Green) \u2014 Succeeded normally.\n\u2022 3xx (Blue) \u2014 Redirect or not-modified cache hit.\n\u2022 4xx (Amber) \u2014 Client error (wrong password/PIN, expired JWT, validation error, or 499 client disconnect).\n\u2022 5xx (Red) \u2014 Server failure or upstream timeout during a deploy or bug.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (status) (rate({server=\"$server\", source=\"nginx_access\", status=~\"$status\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` [$__auto]))",
+     "refId": "A",
+     "legendFormat": "{{status}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "off"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "2xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0ca30c"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "3xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "4xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#fab219"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "5xx"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d03b3b"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 14,
+    "y": 6,
+    "w": 10,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "API Latency & Direct Backend Health",
+   "id": 11,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "User-Facing API Latency (p50 typical vs p95 tail)",
+   "description": "End-to-end Nginx response time (rt=) for real API requests:\n\u2022 p50 (median) = what a typical user experiences.\n\u2022 p95 = 19 out of 20 requests finish faster than this; catches slow SQL queries or payment provider delays.\n\u2022 Excludes MikroTik management.rsc (?wait=8) long-poll holds.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.50, {server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)",
+     "refId": "A",
+     "legendFormat": "AirPairy \u00b7 p50 (typical)"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.95, {server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=app\\.` != `management.rsc` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)",
+     "refId": "B",
+     "legendFormat": "AirPairy \u00b7 p95 (slowest 5%)"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.50, {server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=schools\\.` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)",
+     "refId": "C",
+     "legendFormat": "Synergy \u00b7 p50 (typical)"
+    },
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.95, {server=\"$server\", source=\"nginx_access\"} |= `/api/` |~ `host=(app|schools)\\.airpairy\\.com` |~ `host=schools\\.` | regexp `rt=(?P<rt>[0-9.]+)` | rt != `` | unwrap rt [$__auto]) by (server)",
+     "refId": "D",
+     "legendFormat": "Synergy \u00b7 p95 (slowest 5%)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 1,
+        "color": "#fab219"
+       },
+       {
+        "value": 3,
+        "color": "#d03b3b"
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 p50 (typical)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#199e70"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "AirPairy \u00b7 p95 (slowest 5%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Synergy \u00b7 p50 (typical)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Synergy \u00b7 p95 (slowest 5%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "lastNotNull",
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 12,
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Direct Backend Probe Speed (local loopback every 15s)",
+   "description": "Raw response time measured directly against each running Spring Boot / Next.js port on 127.0.0.1 every 15s.\nIf User-Facing API Latency spikes while Direct Backend Probe stays flat (<50ms), the delay is in an external API (e.g. MarzPay/Brevo) or slow client upload rather than JVM/CPU overload.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prom"
+     },
+     "expr": "max by (app) (app_response_seconds{server=\"$server\", app=~\"wifi-backend-green|wifi-backend-blue|wifi-frontend-green|school-identity-backend-1|school-identity-frontend-1\"} and on (app) app_up{server=\"$server\"} == 1)",
+     "legendFormat": "{{app}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "pointSize": 8,
+      "lineInterpolation": "smooth",
+      "spanNulls": 60000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "axisSoftMin": 0,
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       },
+       {
+        "value": 0.5,
+        "color": "#fab219"
+       },
+       {
+        "value": 2,
+        "color": "#d03b3b"
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": [
+      "lastNotNull",
+      "mean",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 13,
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   }
+  },
+  {
+   "type": "row",
+   "title": "Endpoint Leaderboard \u2014 Busiest, Slowest & Failing Routes",
+   "id": 14,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "table",
+   "title": "Busiest API Endpoints",
+   "description": "Top 15 /api/* routes by request count in the selected time range (long tokens in paths are automatically masked).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "topk(15, sum by (host, method, route) (count_over_time({server=\"$server\", source=\"nginx_access\", status=~\"$status\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` | regexp `\"(?P<method>\\S+) (?P<route>/api/[^? \"]+)[^\"]*\" (?P<code>\\d{3}).*host=(?P<host>\\S+) rt=(?P<rt>[0-9.]+)` | host != `` [$__range])))",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {
+      "mode": "columns"
+     }
+    },
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "server": true,
+       "source": true
+      },
+      "renameByName": {
+       "host": "Site",
+       "method": "Method",
+       "route": "Endpoint",
+       "Value": "Requests",
+       "Value #A": "Requests"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Requests",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "No API calls in this window"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Requests"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "locale"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 15,
+   "gridPos": {
+    "x": 0,
+    "y": 25,
+    "w": 8,
+    "h": 10
+   }
+  },
+  {
+   "type": "table",
+   "title": "Slowest API Endpoints (p95)",
+   "description": "Top 15 slowest /api/* endpoints by 95th-percentile latency (excludes management.rsc 8s router long-polls).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "topk(15, quantile_over_time(0.95, {server=\"$server\", source=\"nginx_access\", status=~\"$status\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` != `management.rsc` | regexp `\"(?P<method>\\S+) (?P<route>/api/[^? \"]+)[^\"]*\" (?P<code>\\d{3}).*host=(?P<host>\\S+) rt=(?P<rt>[0-9.]+)` | host != `` | unwrap rt [$__range]) by (host, method, route))",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {
+      "mode": "columns"
+     }
+    },
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "server": true,
+       "source": true
+      },
+      "renameByName": {
+       "host": "Site",
+       "method": "Method",
+       "route": "Endpoint",
+       "Value": "p95 Latency",
+       "Value #A": "p95 Latency"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "p95 Latency",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "No timed API calls in this window"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p95 Latency"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "decimals",
+        "value": 3
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "text"
+          },
+          {
+           "value": 1,
+           "color": "#fab219"
+          },
+          {
+           "value": 3,
+           "color": "#d03b3b"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 16,
+   "gridPos": {
+    "x": 8,
+    "y": 25,
+    "w": 8,
+    "h": 10
+   }
+  },
+  {
+   "type": "table",
+   "title": "Failed API Endpoints (4xx & 5xx)",
+   "description": "Endpoints returning 4xx or 5xx in the selected time window (401/403 auth rejections, 404 bad URLs, 499 client disconnects, or 500 server bugs).",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "topk(15, sum by (host, code, method, route) (count_over_time({server=\"$server\", source=\"nginx_access\", status=~\"4xx|5xx\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` | regexp `\"(?P<method>\\S+) (?P<route>/api/[^? \"]+)[^\"]*\" (?P<code>\\d{3}).*host=(?P<host>\\S+) rt=(?P<rt>[0-9.]+)` | host != `` [$__range])))",
+     "refId": "A",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {
+      "mode": "columns"
+     }
+    },
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "server": true,
+       "source": true
+      },
+      "renameByName": {
+       "host": "Site",
+       "code": "HTTP",
+       "method": "Method",
+       "route": "Endpoint",
+       "Value": "Failures",
+       "Value #A": "Failures"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Failures",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "value": null,
+        "color": "#3987e5"
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "\u2713 No 4xx/5xx API failures in this window"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Failures"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "locale"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "value": null,
+           "color": "#fab219"
+          },
+          {
+           "value": 20,
+           "color": "#d03b3b"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "id": 17,
+   "gridPos": {
+    "x": 16,
+    "y": 25,
+    "w": 8,
+    "h": 10
+   }
+  },
+  {
+   "type": "row",
+   "title": "Live API Request Stream (newest first)",
+   "id": 18,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "logs",
+   "title": "Live /api/* Requests",
+   "description": "Every /api/* call matching the Application, Traffic Type, and HTTP Status filters at the top. Click any line to inspect full metadata.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{server=\"$server\", source=\"nginx_access\", status=~\"$status\"} |= `/api/` |~ `host=$app_host` !~ `$traffic_filter` | regexp `^(?P<ip>\\S+) \\S+ \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>[^ \"]*)[^\"]*\" (?P<code>\\d{3}) (?P<bytes>\\d+) \"(?P<ref>[^\"]*)\" \"(?P<ua>[^\"]*)\"[^h]*(?:host=(?P<host>\\S+) rt=(?P<rt>\\S+))?` | line_format `{{.code}}  {{.method}}  {{.host}}{{.path}}   {{if .rt}}{{.rt}}s{{end}}   from {{.ip}}   {{.ua}}`",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": false,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "dedupStrategy": "none",
+    "prettifyLogMessage": false,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "enableInfiniteScrolling": true
+   },
+   "id": 19,
+   "gridPos": {
+    "x": 0,
+    "y": 36,
+    "w": 24,
+    "h": 13
+   }
+  }
+ ]
+}
