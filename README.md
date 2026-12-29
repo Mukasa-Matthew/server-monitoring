@@ -1,5 +1,6 @@
 # Agentless Production Server & Application Observability Stack
 
+[![CI](https://github.com/Mukasa-Matthew/server-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/Mukasa-Matthew/server-monitoring/actions/workflows/ci.yml)
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-Native%20Engine-2496ED?logo=docker&logoColor=white)](server-monitor/docker-compose.yml)
 [![Grafana](https://img.shields.io/badge/Grafana-12.1%20Dashboards--as--Code-F46800?logo=grafana&logoColor=white)](server-monitor/grafana/build_dashboards.py)
 [![Prometheus](https://img.shields.io/badge/Prometheus-v3.5%20%2B%20Alertmanager%20HA-E6522C?logo=prometheus&logoColor=white)](server-monitor/prometheus/alerts.yml)
@@ -55,6 +56,19 @@ flowchart LR
   LOKI --> GRAF
   TUN --> GRAF
 ```
+
+---
+
+## Live Dashboard Screenshots
+
+### Server Overview (Executive Health, Capacity & Live API Traffic)
+![Server Overview](docs/screenshots/server-overview.png)
+
+### API Traffic (Request Rate, HTTP Outcomes & True p95 Latency)
+![API Traffic](docs/screenshots/api-traffic.png)
+
+### Databases (Multi-Cluster PostgreSQL, Cache Hit Ratio & Transactions)
+![Databases](docs/screenshots/databases.png)
 
 ---
 

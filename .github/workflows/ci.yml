@@ -1,0 +1,81 @@
+name: Observability Stack CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-code-and-dashboards:
+    name: Python, Dashboards & Shell Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax-check Python collector & dashboard generator
+        run: |
+          python3 -m py_compile server-monitor/collector/collector.py server-monitor/grafana/build_dashboards.py
+
+      - name: Verify Dashboards-as-Code generator & JSON integrity
+        run: |
+          python3 server-monitor/grafana/build_dashboards.py
+          python3 - <<'PY'
+          import json, pathlib
+          files = sorted(pathlib.Path("server-monitor/grafana/dashboards").rglob("*.json"))
+          assert len(files) >= 14, f"Expected >=14 dashboards, got {len(files)}"
+          uids = set()
+          for f in files:
+              d = json.loads(f.read_text())
+              assert d.get("uid") and d.get("title") and isinstance(d.get("panels"), list), f"Invalid dashboard: {f}"
+              assert d["uid"] not in uids, f"Duplicate uid: {d['uid']}"
+              uids.add(d["uid"])
+          print(f"Validated {len(files)} Grafana dashboards with unique UIDs.")
+          PY
+
+      - name: Syntax-check all shell scripts
+        run: |
+          find server-monitor -name "*.sh" -print0 | xargs -0 -n1 bash -n
+
+  validate-prometheus:
+    name: Prometheus Config & Alert Rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Prometheus config and alert rules with promtool
+        run: |
+          docker run --rm \
+            -v "$PWD/server-monitor/prometheus:/etc/prometheus:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v3.5.0 \
+            check rules /etc/prometheus/alerts.yml /etc/prometheus/pc-alerts.yml
+
+          docker run --rm \
+            -v "$PWD/server-monitor/prometheus:/etc/prometheus:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v3.5.0 \
+            check config /etc/prometheus/prometheus.yml
+
+  validate-docker:
+    name: Docker Compose & Collector Image Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml with .env.example
+        run: |
+          cp server-monitor/.env.example server-monitor/.env
+          docker compose -f server-monitor/docker-compose.yml config -q
+
+      - name: Build collector Docker image
+        run: |
+          docker build -t server-monitor-collector:ci server-monitor/collector
